@@ -1,6 +1,6 @@
 ---
 name: deck-design-system
-description: "Trigger: pptx to pdf; extract deck design system; design.md from slides; slidev template from deck; publish deck pages site. Turn a presentation into PDFs, assets, a documented design system and a reusable Slidev template, published with Pages."
+description: "From source presentations, create PDFs, extract assets, document the deck design system, build a reusable Slidev template, and publish it on GitHub Pages."
 license: "MIT"
 metadata:
   author: "svg153"
