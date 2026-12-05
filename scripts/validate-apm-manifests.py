@@ -126,7 +126,9 @@ def validate_external_manifest(root: Path) -> list[str]:
     if data is None:
         return errors
     errors += _check_shape(rel, data, EXTERNAL_KEYS)
-    errors += _check_canonical_form(rel, path, data)
+    # External pins carry Renovate "# <sha> # vX.Y.Z" comments that do not
+    # survive a YAML round trip, so byte-canonical form is not enforced here;
+    # shape, policy allow-list, and lock resolution are checked instead.
     if data.get("name") != EXTERNAL_NAME:
         errors.append(f"{rel}: name must be {EXTERNAL_NAME!r}")
 
