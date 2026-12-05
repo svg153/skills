@@ -1,0 +1,5 @@
+tag: 1.2.0
+commit: 70412754043ccb7ea81a13e749677aca86c6e377
+repo: https://github.com/gsemet/copilot-goal-skill
+adapted: 2026-12-05
+patch: patches/001-nan-builders-models.patch

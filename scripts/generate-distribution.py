@@ -196,6 +196,10 @@ def discover_capability_plugins(root_bundle: str) -> list[dict[str, str]]:
         config_path = plugin_dir / "distribution.config.json"
         manifest_path = plugin_dir / "plugin.json"
         if not config_path.is_file():
+            # Vendored upstream mirrors keep their upstream layout (with UPSTREAM.md
+            # provenance) and are intentionally absent from the generated marketplaces.
+            if (plugin_dir / "UPSTREAM.md").is_file():
+                continue
             fail(f"{plugin_dir.relative_to(ROOT)}: missing distribution.config.json")
         if not manifest_path.is_file():
             fail(f"{plugin_dir.relative_to(ROOT)}: missing generated plugin.json")

@@ -16,7 +16,7 @@ Guidance for coding agents working in this repository. Humans should start with 
 | `skills/<name>/agents/` | Only `agents/openai.yaml` presentation metadata, when useful and public-safe. |
 | `skills/<name>/apm.yml` | Only when the skill is independently consumable through APM. |
 | `evals/<catalog-name>/` | Catalog-owned Waza behavioral suites ([docs/evals.md](docs/evals.md)). Kept outside `skills/` so sync cannot overwrite them. |
-| `plugins/<capability>/` | Capability plugin packages, configured by `plugins/<capability>/distribution.config.json`. |
+| `plugins/<capability>/` | Capability plugin packages, configured by `plugins/<capability>/distribution.config.json`. A subdirectory with `UPSTREAM.md` but no `distribution.config.json` is a vendored upstream mirror, excluded from the generated marketplaces. |
 | `skills.sh.json`, `distribution.config.json` | Canonical discovery grouping and package identity. |
 | `scripts/` | Validators and generators. `tests/` holds their tests. |
 | `docs/`, `docs/adr/` | Design notes and architecture decisions. |

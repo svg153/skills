@@ -45,6 +45,13 @@ bundle plus every capability plugin under `plugins/`. A new capability plugin
 therefore reaches every host at once. `tests/test_marketplace_parity.py` fails
 if any marketplace lists a different set (#120).
 
+**Vendored upstream mirrors.** A `plugins/` subdirectory that carries an
+`UPSTREAM.md` provenance file but no `distribution.config.json` is a vendored
+upstream mirror: `generate-distribution.py` skips it, so it never enters the
+generated marketplaces. It keeps its own upstream layout, license, and
+marketplace metadata. Any other `plugins/` subdirectory without a
+`distribution.config.json` still fails validation.
+
 The bundle model remains useful for the catalog: Agent Plugins v1 discovers
 skills from the fixed `skills/` directory, so adding a valid canonical skill does
 not require a second hand-maintained per-skill registry. The generator still

@@ -1,0 +1,162 @@
+diff --git a/README.md b/README.md
+index cf52d0e..5c8af53 100644
+--- a/README.md
++++ b/README.md
+@@ -50,12 +50,12 @@ which was not reliable.
+ 
+ ## Architecture
+ 
+-Run the Goal skill with **GPT-6 Luna (copilot)**. The default subagent models are:
++Run the Goal skill with **session default model**. The default subagent models are:
+ 
+ | Agent         | Model                  | Role                   |
+ | ------------- | ---------------------- | ---------------------- |
+-| **Builder**   | GPT-5.6 Luna (copilot) | Implements the goal    |
+-| **Inspector** | GPT-6.1 Sol (copilot)  | Verifies independently |
++| **Builder**   | Session default | Implements the goal    |
++| **Inspector** | Session default  | Verifies independently |
+ 
+ The Inspector runs on a separate model with fresh context by design —
+ it forces clear, verifiable acceptance criteria. If the Inspector
+@@ -144,9 +144,9 @@ copilot-goal-skill/
+ 
+ | Setting | Default | Notes |
+ |---------|---------|-------|
+-| Skill model | GPT-6 Luna (copilot) | Recommended orchestrator model |
+-| Builder model | GPT-5.6 Luna (copilot) | In `goal-builder.agent.md` |
+-| Inspector model | GPT-6.1 Sol (copilot) | Independent verification model |
++| Skill model | session default model | Recommended orchestrator model |
++| Builder model | Session default | In `goal-builder.agent.md` |
++| Inspector model | Session default | Independent verification model |
+ | Iteration limit | None | Soft warning at 5 |
+ | Commit convention | Conventional commits | Overridden by project's own |
+ 
+diff --git a/docs/goal.md b/docs/goal.md
+index 714b1b9..b6d1a0a 100644
+--- a/docs/goal.md
++++ b/docs/goal.md
+@@ -108,12 +108,12 @@ remove or reorganize them.
+ 
+ ## The two agents
+ 
+-Run the Goal skill with **GPT-6 Luna (copilot)**. The default subagent models are:
++Run the Goal skill with **session default model**. The default subagent models are:
+ 
+ | Role | Model | Responsibility |
+ | --- | --- | --- |
+-| Builder | GPT-5.6 Luna (copilot) | Implements the goal, runs quality gates, and commits one iteration. |
+-| Inspector | GPT-6.1 Sol (copilot) | Independently verifies the goal, records evidence, and returns PASS or FAIL. |
++| Builder | Session default | Implements the goal, runs quality gates, and commits one iteration. |
++| Inspector | Session default | Independently verifies the goal, records evidence, and returns PASS or FAIL. |
+ 
+ The agents share no conversational state. Files and Git history are the hand-off
+ boundary. This separation makes the acceptance criteria observable and reduces
+diff --git a/plugins/copilot-goal-skill/agents/goal-builder.agent.md b/plugins/copilot-goal-skill/agents/goal-builder.agent.md
+index 994eece..ee97e21 100644
+--- a/plugins/copilot-goal-skill/agents/goal-builder.agent.md
++++ b/plugins/copilot-goal-skill/agents/goal-builder.agent.md
+@@ -5,7 +5,6 @@ description: >-
+   Inspector feedback, implements everything needed to achieve
+   the goal, runs quality gates, commits, and returns.
+ user-invocable: false
+-model: GPT-5.6 Luna (copilot)
+ metadata:
+   agent-id: b4d1e5a2-9c3f-4b78-8d6e-2f1a0c5b3e7d
+ ---
+@@ -77,7 +76,7 @@ type(scope): [B] what changed
+ 
+ User-impact description.
+ 
+-Assisted-by: OpenAI:GPT-5.6 Luna
++Assisted-by: <PROVIDER>:<actual builder model>
+ ```
+ 
+ - `[B]` marker is mandatory — it identifies this as a Builder commit.
+diff --git a/plugins/copilot-goal-skill/agents/goal-inspector.agent.md b/plugins/copilot-goal-skill/agents/goal-inspector.agent.md
+index 28f011a..ad06d89 100644
+--- a/plugins/copilot-goal-skill/agents/goal-inspector.agent.md
++++ b/plugins/copilot-goal-skill/agents/goal-inspector.agent.md
+@@ -6,7 +6,6 @@ description: >-
+   runs quality gates, optionally verifies in a browser, and
+   writes a PASS or FAIL verdict with detailed feedback.
+ user-invocable: false
+-model: GPT-6.1 Sol (copilot)
+ metadata:
+   agent-id: c9e2f1d3-7a4b-4c56-9e8f-3d2b1a0e5c4f
+ ---
+@@ -110,7 +109,7 @@ git add .goals/<id>/inspector-feedback-<N>.md
+ git add .goals/<id>/status.json
+ git commit -m "chore(scope): [I] inspector feedback iteration <N>
+ 
+-Assisted-by: OpenAI:GPT-6.1 Sol"
++Assisted-by: <PROVIDER>:<actual inspector model>"
+ ```
+ 
+ ### Step 7 — Return verdict
+diff --git a/plugins/copilot-goal-skill/skills/goal/SKILL.md b/plugins/copilot-goal-skill/skills/goal/SKILL.md
+index 511844d..62a1e2e 100644
+--- a/plugins/copilot-goal-skill/skills/goal/SKILL.md
++++ b/plugins/copilot-goal-skill/skills/goal/SKILL.md
+@@ -11,7 +11,6 @@ description: >-
+   autonomous task completion with independent quality review.
+ metadata:
+   author: "Gaetan Semet <gaetan@xeberon.net>"
+-  recommended-models: ["GPT-5.6 Luna (copilot)"]
+ ---
+ 
+ # Goal — Verified Autonomous Task Completion
+@@ -24,8 +23,8 @@ Inspector — to achieve a user-defined goal with independent verification.
+ 
+ | Role | Agent Name | Model | Purpose |
+ |------|-----------|-------|---------|
+-| Builder | `Goal: Builder` | GPT-5.6 Luna (copilot) | Does the work |
+-| Inspector | `Goal: Inspector` | GPT-6.1 Sol (copilot) | Judges the result |
++| Builder | `Goal: Builder` | Session default | Does the work |
++| Inspector | `Goal: Inspector` | Session default | Judges the result |
+ 
+ Builder implements. Inspector verifies with **fresh context**.
+ They never share state — only files and git history connect them.
+@@ -96,8 +95,8 @@ The Inspector's only reference for what the user wants is this file.
+   "goal_id": "<id>",
+   "status": "building",
+   "iteration": 1,
+-  "builder_model": "GPT:5.6-Luna",
+-  "inspector_model": "GPT:6.1-Sol",
++  "builder_model": "<actual builder model>",
++  "inspector_model": "<actual inspector model>",
+   "initial_sha": "<git rev-parse HEAD>",
+   "created_at": "<ISO 8601>",
+   "history": []
+@@ -200,7 +199,7 @@ When the Inspector returns **PASS**:
+ 
+     <user-impact description — what the user can now do differently>
+ 
+-    Assisted-by: OpenAI:GPT-5.6 Luna'
++    Assisted-by: <PROVIDER>:<actual builder model>'
+    ```
+ 
+    - Title ≤72 characters. Type is inferred from the goal:
+@@ -236,8 +235,8 @@ The Inspector always uses `chore` — its commits are process artefacts
+    - Builder: all implementation changes in one commit at end of run
+    - Inspector: `inspector-feedback-<N>.md` + `status.json` in one commit
+ 5. **Trailer**: `Assisted-by: <PROVIDER>:<MODEL>`
+-    - Builder: `Assisted-by: OpenAI:GPT-5.6 Luna`
+-    - Inspector: `Assisted-by: OpenAI:GPT-6.1 Sol`
++    - Builder: `Assisted-by: <PROVIDER>:<actual builder model>`
++    - Inspector: `Assisted-by: <PROVIDER>:<actual inspector model>`
+ 6. **Project override**: if the project has its own commit convention
+    (discovered in Phase 1), follow that — but always include
+    the `[B]`/`[I]` marker and `Assisted-by:` trailer
+diff --git a/plugins/copilot-goal-skill/skills/goal/assets/goal-template.md b/plugins/copilot-goal-skill/skills/goal/assets/goal-template.md
+index 503cd3f..e917856 100644
+--- a/plugins/copilot-goal-skill/skills/goal/assets/goal-template.md
++++ b/plugins/copilot-goal-skill/skills/goal/assets/goal-template.md
+@@ -31,7 +31,7 @@ can understand the objective.>
+ 
+ **Commit convention:**
+ - <discovered convention or "conventional commits (default)">
+-- Assisted-by trailer required: `Assisted-by: GPT:5.6-Luna`
++- Assisted-by trailer required: `Assisted-by: <PROVIDER>:<model>`
+ 
+ **Guidelines:**
+ - <path to relevant guideline files, if any>
