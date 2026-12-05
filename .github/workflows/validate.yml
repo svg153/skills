@@ -112,6 +112,11 @@ jobs:
       - name: Validate generated cross-agent manifests
         run: python scripts/generate-distribution.py --check
 
+      - name: Validate APM manifest pattern
+        run: |
+          python scripts/validate-apm-manifests.py
+          python -m unittest discover -s tests -p 'test_validate_apm_manifests.py' -v
+
       - name: Check duplicate catalog names
         shell: bash
         run: |
