@@ -36,6 +36,8 @@ Write permission is an explicit exception, not the default.
 
 `cleanup-merged-branches.yml` requires `contents: write` to delete same-repository branches from already-merged pull requests and `pull-requests: read` to inspect merged PRs. It does not execute checked-out repository code.
 
+`canvas-skill-sync.yml` requires `contents: write` to push a fixed sync branch (`chore/sync-software-factory-ops`) and `pull-requests: write` to open the sync PR when the catalog copy of `skills/software-factory-ops` drifts from its upstream (`svg153/canvas-software-factory` main). It never pushes to `main`; a human reviews and merges every sync PR. Upstream content is treated as untrusted data until validated: the workflow regenerates distribution manifests and runs the catalog validators before committing, and authentication uses only the short-lived `GITHUB_TOKEN` without persisted checkout credentials.
+
 Future write-capable workflows must document why write access is required and should keep that permission scoped to the smallest practical workflow/job surface.
 
 ## Trusted execution

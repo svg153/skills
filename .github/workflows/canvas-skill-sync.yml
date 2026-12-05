@@ -1,0 +1,118 @@
+name: Canvas skill sync check
+
+# Drift detection for CURATED_UPSTREAM skills whose upstream is NOT managed by
+# scripts/sync-upstreams.sh (manual sync block). It compares the catalog copy
+# of skills/software-factory-ops/SKILL.md against svg153/canvas-software-factory
+# main and, when upstream drifted, opens a sync PR. A human always reviews and
+# merges; this workflow never pushes to main.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly, offset from sync-upstream-skills.yml ('17 6 * * *').
+    - cron: '43 7 * * 1'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: canvas-skill-sync
+  cancel-in-progress: false
+
+jobs:
+  drift-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare catalog copy with upstream
+        id: compare
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f skills/software-factory-ops/SKILL.md ]; then
+            echo "drift=false" >> "$GITHUB_OUTPUT"
+            echo "skills/software-factory-ops is not in this catalog yet; nothing to check."
+            exit 0
+          fi
+          upstream_url="https://raw.githubusercontent.com/svg153/canvas-software-factory/main/skills/software-factory-ops/SKILL.md"
+          curl -fsSL "$upstream_url" -o /tmp/upstream-SKILL.md
+
+          # Normalize CRLF defensively on both sides before comparing.
+          tr -d '\r' < /tmp/upstream-SKILL.md > /tmp/upstream-SKILL.lf
+          tr -d '\r' < skills/software-factory-ops/SKILL.md > /tmp/catalog-SKILL.lf
+
+          if cmp -s /tmp/upstream-SKILL.lf /tmp/catalog-SKILL.lf; then
+            echo "drift=false" >> "$GITHUB_OUTPUT"
+            echo "No drift: catalog copy matches svg153/canvas-software-factory main."
+          else
+            echo "drift=true" >> "$GITHUB_OUTPUT"
+            upstream_sha="$(curl -fsSL "https://api.github.com/repos/svg153/canvas-software-factory/commits/main" | jq -r '.sha')"
+            echo "upstream_sha=$upstream_sha" >> "$GITHUB_OUTPUT"
+            echo "Drift detected: upstream main is at $upstream_sha"
+          fi
+
+      - name: Apply upstream content to catalog copy
+        if: steps.compare.outputs.drift == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          upstream_sha='${{ steps.compare.outputs.upstream_sha }}'
+          cp /tmp/upstream-SKILL.lf skills/software-factory-ops/SKILL.md
+          sed -i "s|^origin_ref:.*|origin_ref: ${upstream_sha}|" skills/software-factory-ops/metadata.yaml
+          grep -q "^origin_ref: ${upstream_sha}$" skills/software-factory-ops/metadata.yaml
+
+      - name: Regenerate and validate catalog
+        if: steps.compare.outputs.drift == 'true'
+        shell: bash
+        env:
+          DISABLE_TELEMETRY: '1'
+        run: |
+          set -euo pipefail
+          git diff --check
+          python -m pip install 'PyYAML>=6,<7'
+          python scripts/generate-distribution.py
+          python scripts/validate-workflow-security.py
+          python scripts/validate-skills.py
+          python scripts/validate-metadata-lifecycle.py
+          python scripts/generate-distribution.py --check
+
+      - name: Open sync pull request
+        if: steps.compare.outputs.drift == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          upstream_sha: ${{ steps.compare.outputs.upstream_sha }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          branch="chore/sync-software-factory-ops"
+          git checkout -b "$branch"
+          git add skills/ plugin.json marketplace.json .agents/ .codex-plugin/ .claude-plugin/ .cursor-plugin/ gemini-extension.json
+          git commit -m "chore(skills): sync software-factory-ops from canvas upstream
+
+          Upstream: svg153/canvas-software-factory main @ ${upstream_sha}
+
+          Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${branch}"
+
+          existing="$(gh pr list --repo "${GITHUB_REPOSITORY}" --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            echo "Sync PR already open: #${existing}"
+            exit 0
+          fi
+
+          gh pr create --repo "${GITHUB_REPOSITORY}" --base main --head "$branch" \
+            --title "chore(skills): sync software-factory-ops from canvas upstream" \
+            --body "Automated drift detection found that \`skills/software-factory-ops/SKILL.md\` no longer matches svg153/canvas-software-factory main (\`${upstream_sha}\`).
+
+          The catalog copy and \`origin_ref\` were updated from the upstream source. Please review the diff and merge if correct.
+
+          Upstream reference: https://github.com/svg153/canvas-software-factory/tree/${upstream_sha}/skills/software-factory-ops"
