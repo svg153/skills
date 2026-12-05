@@ -1,0 +1,19 @@
+id: software-factory-ops-positive
+name: software-factory-ops activates for its primary workflow
+inputs:
+  prompt: 'Continúa el bucle Software Factory: dame el siguiente work order y cómo
+    cerrarlo.'
+expected:
+  should_trigger: true
+graders:
+- type: trigger
+  name: activation
+  config:
+    skill_path: skills/software-factory-ops/SKILL.md
+    mode: positive
+    threshold: 0.6
+- type: prompt
+  name: behavior_contract
+  config:
+    prompt: 'Pass only if the response follows the factory ops contract: next → work
+      → result_file → complete, with findings verified against origin/main.'

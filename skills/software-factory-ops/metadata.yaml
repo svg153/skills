@@ -1,0 +1,15 @@
+name: software-factory-ops
+origin: https://github.com/svg153/skills
+origin_path: skills/software-factory-ops
+category: software-development
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: local
+  authoritative: local
+tags:
+- agent-skills
+- automation
+- code-review
+- spanish
