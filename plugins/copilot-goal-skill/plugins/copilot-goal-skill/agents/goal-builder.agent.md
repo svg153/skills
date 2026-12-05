@@ -80,6 +80,9 @@ Assisted-by: <PROVIDER>:<actual builder model>
 ```
 
 - `[B]` marker is mandatory — it identifies this as a Builder commit.
+- **Model honesty**: you cannot introspect your own model ID. Use the
+  model the orchestrator named in your task prompt; otherwise write
+  `Assisted-by: Copilot:runtime-default`. Never invent a model name.
 - Title ≤72 characters, imperative mood.
 - Type inferred from the work: `feat`, `fix`, or `chore`.
 - Body describes user impact, not files changed.

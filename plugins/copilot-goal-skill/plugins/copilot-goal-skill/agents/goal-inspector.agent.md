@@ -112,6 +112,12 @@ git commit -m "chore(scope): [I] inspector feedback iteration <N>
 Assisted-by: <PROVIDER>:<actual inspector model>"
 ```
 
+Model honesty: you cannot introspect your own model ID. Use the model
+the orchestrator named in your task prompt; otherwise write
+`Assisted-by: Copilot:runtime-default`. Never invent a model name —
+same applies to the `builder_model` / `inspector_model` fields you
+record in `status.json` (use `runtime-default` when unknown).
+
 ### Step 7 — Return verdict
 
 Return exactly **PASS** or **FAIL** as your final message.

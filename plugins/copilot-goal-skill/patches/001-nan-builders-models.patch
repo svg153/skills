@@ -52,7 +52,7 @@ index 714b1b9..b6d1a0a 100644
  The agents share no conversational state. Files and Git history are the hand-off
  boundary. This separation makes the acceptance criteria observable and reduces
 diff --git a/plugins/copilot-goal-skill/agents/goal-builder.agent.md b/plugins/copilot-goal-skill/agents/goal-builder.agent.md
-index 994eece..ee97e21 100644
+index 994eece..9694737 100644
 --- a/plugins/copilot-goal-skill/agents/goal-builder.agent.md
 +++ b/plugins/copilot-goal-skill/agents/goal-builder.agent.md
 @@ -5,7 +5,6 @@ description: >-
@@ -63,7 +63,7 @@ index 994eece..ee97e21 100644
  metadata:
    agent-id: b4d1e5a2-9c3f-4b78-8d6e-2f1a0c5b3e7d
  ---
-@@ -77,7 +76,7 @@ type(scope): [B] what changed
+@@ -77,10 +76,13 @@ type(scope): [B] what changed
  
  User-impact description.
  
@@ -72,8 +72,14 @@ index 994eece..ee97e21 100644
  ```
  
  - `[B]` marker is mandatory — it identifies this as a Builder commit.
++- **Model honesty**: you cannot introspect your own model ID. Use the
++  model the orchestrator named in your task prompt; otherwise write
++  `Assisted-by: Copilot:runtime-default`. Never invent a model name.
+ - Title ≤72 characters, imperative mood.
+ - Type inferred from the work: `feat`, `fix`, or `chore`.
+ - Body describes user impact, not files changed.
 diff --git a/plugins/copilot-goal-skill/agents/goal-inspector.agent.md b/plugins/copilot-goal-skill/agents/goal-inspector.agent.md
-index 28f011a..ad06d89 100644
+index 28f011a..bad4720 100644
 --- a/plugins/copilot-goal-skill/agents/goal-inspector.agent.md
 +++ b/plugins/copilot-goal-skill/agents/goal-inspector.agent.md
 @@ -6,7 +6,6 @@ description: >-
@@ -84,7 +90,7 @@ index 28f011a..ad06d89 100644
  metadata:
    agent-id: c9e2f1d3-7a4b-4c56-9e8f-3d2b1a0e5c4f
  ---
-@@ -110,7 +109,7 @@ git add .goals/<id>/inspector-feedback-<N>.md
+@@ -110,9 +109,15 @@ git add .goals/<id>/inspector-feedback-<N>.md
  git add .goals/<id>/status.json
  git commit -m "chore(scope): [I] inspector feedback iteration <N>
  
@@ -92,9 +98,17 @@ index 28f011a..ad06d89 100644
 +Assisted-by: <PROVIDER>:<actual inspector model>"
  ```
  
++Model honesty: you cannot introspect your own model ID. Use the model
++the orchestrator named in your task prompt; otherwise write
++`Assisted-by: Copilot:runtime-default`. Never invent a model name —
++same applies to the `builder_model` / `inspector_model` fields you
++record in `status.json` (use `runtime-default` when unknown).
++
  ### Step 7 — Return verdict
+ 
+ Return exactly **PASS** or **FAIL** as your final message.
 diff --git a/plugins/copilot-goal-skill/skills/goal/SKILL.md b/plugins/copilot-goal-skill/skills/goal/SKILL.md
-index 511844d..62a1e2e 100644
+index 511844d..07f69b4 100644
 --- a/plugins/copilot-goal-skill/skills/goal/SKILL.md
 +++ b/plugins/copilot-goal-skill/skills/goal/SKILL.md
 @@ -11,7 +11,6 @@ description: >-
@@ -136,7 +150,18 @@ index 511844d..62a1e2e 100644
     ```
  
     - Title ≤72 characters. Type is inferred from the goal:
-@@ -236,8 +235,8 @@ The Inspector always uses `chore` — its commits are process artefacts
+@@ -209,6 +208,10 @@ When the Inspector returns **PASS**:
+    - Process artefacts (goal.md, feedback files, status.json) are
+      included in the squash — this is intentional.
+    - `Assisted-by:` reflects the Builder's model only.
++   - **Model honesty**: subagents cannot introspect their own model ID.
++     Use the model the orchestrator explicitly names in the task prompt;
++     otherwise write `Assisted-by: Copilot:runtime-default`.
++     NEVER guess or invent a model name (premium names especially).
+ 
+ ---
+ 
+@@ -236,8 +239,10 @@ The Inspector always uses `chore` — its commits are process artefacts
     - Builder: all implementation changes in one commit at end of run
     - Inspector: `inspector-feedback-<N>.md` + `status.json` in one commit
  5. **Trailer**: `Assisted-by: <PROVIDER>:<MODEL>`
@@ -144,19 +169,23 @@ index 511844d..62a1e2e 100644
 -    - Inspector: `Assisted-by: OpenAI:GPT-6.1 Sol`
 +    - Builder: `Assisted-by: <PROVIDER>:<actual builder model>`
 +    - Inspector: `Assisted-by: <PROVIDER>:<actual inspector model>`
++    - If your model was not explicitly named in your task prompt, use
++      `<PROVIDER>:runtime-default` — never invent or guess model names.
  6. **Project override**: if the project has its own commit convention
     (discovered in Phase 1), follow that — but always include
     the `[B]`/`[I]` marker and `Assisted-by:` trailer
 diff --git a/plugins/copilot-goal-skill/skills/goal/assets/goal-template.md b/plugins/copilot-goal-skill/skills/goal/assets/goal-template.md
-index 503cd3f..e917856 100644
+index 503cd3f..0b58b43 100644
 --- a/plugins/copilot-goal-skill/skills/goal/assets/goal-template.md
 +++ b/plugins/copilot-goal-skill/skills/goal/assets/goal-template.md
-@@ -31,7 +31,7 @@ can understand the objective.>
+@@ -31,7 +31,9 @@ can understand the objective.>
  
  **Commit convention:**
  - <discovered convention or "conventional commits (default)">
 -- Assisted-by trailer required: `Assisted-by: GPT:5.6-Luna`
 +- Assisted-by trailer required: `Assisted-by: <PROVIDER>:<model>`
++  (use `runtime-default` when the subagent's model is not explicitly
++  named; never invent a model name)
  
  **Guidelines:**
  - <path to relevant guideline files, if any>

@@ -21,6 +21,7 @@ Adaptación completa en `patches/001-nan-builders-models.patch`. Patrones aplica
 3. **Generalizar ejemplos `Assisted-by:`** (trailer de commits): de `OpenAI:GPT-5.6 Luna` / `GPT:5.6-Luna` a `<PROVIDER>:<model>` o `<actual model>`.
 4. **Generalizar tablas y docs** que mencionan GPT como modelos por defecto → "Session default".
 5. **Generalizar ejemplo `status.json`** (`builder_model`/`inspector_model`) → `<actual ... model>`.
+6. **Exigir honestidad de modelo en `Assisted-by:`** (añadido 2026-12-05 tras smoke test donde el Builder alucinó `claude-fable-5`): los subagentes no pueden introspeccionar su propio modelo; las instrucciones exigen usar el nombre que el orquestador nombró en el task prompt y, si no existe, `Copilot:runtime-default`. Nunca inventar nombres de modelo. Aplica a `SKILL.md` (Phase 4 squash + Commit Convention regla 5), `goal-builder.agent.md` (Step 5), `goal-inspector.agent.md` (Step 6 + campos `status.json`) y `goal-template.md`.
 
 **NO se toca**: textos de ejemplo en `.github/guidelines/git-commit-message.guideline.md` y labels del diagrama `images/goal-loop.svg` (solo ilustrativos, no disparan modelos).
 
@@ -56,4 +57,5 @@ El fichero `patches/` siempre contiene el **último** patch acumulado (original-
 ## Estado de la adaptación
 
 - [x] Adaptación inicial desde 1.2.0 (2026-12-05)
+- [x] Patch regenerado el 2026-12-05 con el patrón de honestidad de modelo (`Assisted-by: ... runtime-default`, patrón 6) tras smoke test con alucinación de modelo por el Builder. Verificado: `git apply` limpio sobre clon fresco de 1.2.0 y árbol resultante idéntico (tree hash) al adaptado.
 - [ ] Próxima revisión de upstream: cuando salga una versión > 1.2.0

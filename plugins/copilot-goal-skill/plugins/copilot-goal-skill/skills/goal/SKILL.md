@@ -208,6 +208,10 @@ When the Inspector returns **PASS**:
    - Process artefacts (goal.md, feedback files, status.json) are
      included in the squash — this is intentional.
    - `Assisted-by:` reflects the Builder's model only.
+   - **Model honesty**: subagents cannot introspect their own model ID.
+     Use the model the orchestrator explicitly names in the task prompt;
+     otherwise write `Assisted-by: Copilot:runtime-default`.
+     NEVER guess or invent a model name (premium names especially).
 
 ---
 
@@ -237,6 +241,8 @@ The Inspector always uses `chore` — its commits are process artefacts
 5. **Trailer**: `Assisted-by: <PROVIDER>:<MODEL>`
     - Builder: `Assisted-by: <PROVIDER>:<actual builder model>`
     - Inspector: `Assisted-by: <PROVIDER>:<actual inspector model>`
+    - If your model was not explicitly named in your task prompt, use
+      `<PROVIDER>:runtime-default` — never invent or guess model names.
 6. **Project override**: if the project has its own commit convention
    (discovered in Phase 1), follow that — but always include
    the `[B]`/`[I]` marker and `Assisted-by:` trailer

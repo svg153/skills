@@ -32,6 +32,8 @@ can understand the objective.>
 **Commit convention:**
 - <discovered convention or "conventional commits (default)">
 - Assisted-by trailer required: `Assisted-by: <PROVIDER>:<model>`
+  (use `runtime-default` when the subagent's model is not explicitly
+  named; never invent a model name)
 
 **Guidelines:**
 - <path to relevant guideline files, if any>
