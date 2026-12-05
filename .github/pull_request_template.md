@@ -17,6 +17,7 @@ Run the checks relevant to the change:
 python scripts/validate-workflow-security.py
 python scripts/validate-skills.py
 python scripts/validate-metadata-lifecycle.py
+python scripts/validate-apm-manifests.py
 python skills/skill-publish/scripts/metadata_repair.py check
 python scripts/generate-distribution.py --check
 python scripts/validate-evals.py

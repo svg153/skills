@@ -347,8 +347,8 @@ def render_metadata(spec: dict[str, Any]) -> bytes:
 
 
 def render_apm(spec: dict[str, Any], license_text: str) -> bytes:
-    value = {"name": spec["name"], "version": "1.0.0", "description": spec["summary"], "license": license_text, "includes": "auto", "dependencies": {"apm": [], "mcp": []}, "scripts": {}}
-    return yaml.safe_dump(value, sort_keys=False, allow_unicode=True).encode("utf-8")
+    value = {"name": spec["name"], "version": "1.0.0", "description": spec["summary"], "author": spec["author"], "license": license_text, "includes": "auto", "dependencies": {"apm": [], "mcp": []}, "scripts": {}}
+    return yaml.safe_dump(value, sort_keys=False, allow_unicode=True, width=4096).encode("utf-8")
 
 
 def render_evals(spec: dict[str, Any]) -> list[PlannedFile]:

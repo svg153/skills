@@ -1,6 +1,7 @@
 name: social-publishing
-version: "1.0.0"
+version: 1.0.0
 description: Evidence-aware editorial workflow for LinkedIn, X/Twitter, blogs, articles, reposts, attribution, fact-checking, and privacy.
+author: svg153
 license: MIT
 includes: auto
 dependencies:

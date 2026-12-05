@@ -28,13 +28,15 @@ npx skills@latest add svg153/skills --skill github-build-or-reuse
 npx skills@latest add svg153/skills --skill social-publishing --agent codex --global
 ```
 
-Selected entries can also be consumed as Microsoft APM packages. For example:
+Selected entries can also be consumed as Microsoft APM packages. The catalog currently publishes `motion-content-production`, `social-publishing`, and `svg153-writing-style` with an `apm.yml` manifest:
 
 ```bash
 apm install svg153/skills/skills/social-publishing --target agent-skills
 apm install --frozen
 apm audit
 ```
+
+APM manifests follow one canonical shape enforced by `scripts/validate-apm-manifests.py` (keys, ordering, unquoted dotted versions, and `version` matching the `SKILL.md` frontmatter version). `skill-publish` generates `apm.yml` automatically when the spec sets `apm: true`; versions are bumped manually alongside skill changes. The `dependencies/external-skills/` bundle aggregates third-party skills and is pinned through `apm.lock.yaml` and `apm-policy.yml`.
 
 ## One source of truth, multiple consumers
 
