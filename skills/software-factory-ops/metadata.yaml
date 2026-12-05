@@ -1,12 +1,13 @@
 name: software-factory-ops
-origin: https://github.com/svg153/skills
+origin: https://github.com/svg153/canvas-software-factory
 origin_path: skills/software-factory-ops
+origin_ref: 16651005e25f831b8010a2f9116f1dda03f97a65
 category: software-development
 status: active
 sync:
   enabled: false
   interval: manual
-  strategy: local
+  strategy: manual
   authoritative: local
 tags:
 - agent-skills
