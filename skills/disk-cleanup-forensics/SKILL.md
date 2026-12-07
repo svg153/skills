@@ -4,7 +4,7 @@ description: "Trigger: análisis de disco; dónde se fue el espacio; disco lleno
 license: "Apache-2.0"
 metadata:
   author: "svg153"
-  version: "1.0"
+  version: "1.1"
 ---
 
 ## Activation Contract
@@ -53,7 +53,7 @@ En orden de impacto típico en una máquina dev Windows de alto uso:
 |---|---|---|---|
 | 1 | **VHDX de WSL/Docker** (`%LocalAppData%\wsl\*\ext4.vhdx`, `%LocalAppData%\Docker\wsl\disk\docker_data.vhdx`) | 100-400 GB cada uno | Tamaño del fichero; el VHDX no encoge aunque borres dentro → recuperar = compactar (Optimize-VHD) tras `wsl --shutdown`, NO borrando ficheros |
 | 2 | **Agent/CLI session-state** (`.copilot\session-state\<id>\`, codex, claude) | 1-20 GB por sesión larga | Drill-down de cada `<id>`; artifacts de workflows crecen sin límite |
-| 3 | **Agent worktrees + clones de sesiones** (`.copilot\repos\<repo>-issue*`, `.copilot\copilot-worktrees`, `.codex\worktrees`) | +5-15 GB/mes si no se purgan | Los duplicados `<repo>-<pr/issue/prefijo>` son descendientes de sesiones cerradas |
+| 3 | **Agent worktrees + clones de sesiones** (`.copilot\repos\<repo>-issue*`, `.copilot\copilot-worktrees`, `.codex\worktrees`) | +5-15 GB/mes si no se purgan (medido: ~15 GB en 100+ clones muertos de un `.copilot\repos`) | Los duplicados `<repo>-<pr/issue/prefijo>` son descendientes de sesiones cerradas → clasificar y purgar con la **Fase 0e** |
 | 4 | **pagefile.sys** | puede alcanzar el tamaño de la RAM completa | Windows lo auto-agranda con presión de memoria (WSL). Fix: tamaño manual fijo + reboot |
 | 5 | **VSS / restore points** (System Volume Information) | 10-30 GB, invisible a du | SOLO con admin: `vssadmin list shadowstorage /for=C:` |
 | 6 | **Docker build cache** | decenas de GB, cientos de entradas caducadas | `docker system df -v` |
@@ -83,6 +83,37 @@ docker system df && docker system df -v   # el build cache suele ser el mayor
 - Si una CLI de análisis no está instalada dentro, NO instalarla (sería escritura); usar `du` fino.
 - Nunca `wsl --shutdown` sin avisar: mata sesiones activas del usuario.
 
+## Fase 0e — Purga de worktrees/clones de agentes muertos (`.copilot\repos`)
+
+Los clones de sesiones y worktrees se acumulan sin purga (decenas de dirs, 10-15 GB). Clasificación read-only antes de tocar nada:
+
+```powershell
+# 1) Tipo de dir: worktree (.git es FICHERO que apunta al padre) vs clone standalone (.git dir) vs huérfano (sin .git)
+Get-Content "$dir\.git" -EA SilentlyContinue   # fichero → "gitdir: <ruta-padre>/.git/worktrees/<nombre>"
+
+# 2) ¿Mezclado? El head del worktree/clone contenido en origin/main = trabajo ya en remoto, SEGURO de borrar
+git -C <repo-padre> branch -r --contains <head>   # si incluye origin/main → mezclado
+git -C <clone> log --branches --not --remotes --oneline   # unpushed>0 y head NO en remotas → NUNCA borrar sin confirmar
+
+# 3) Cruzar contra sesiones vivas de la app de agentes y repos configurados: EXCLUIR ambos
+```
+
+Criterios de borrado (solo tras aprobación del usuario):
+- **Mezclado en origin/main** y sin sesión viva → seguro (recuperable del remoto).
+- **Clone fully-pushed** (HEAD en alguna rama remota, 0 unpushed) → seguro.
+- **Huérfano sin `.git`** (worktree ya pruned por el padre) → seguro, es basura de metadatos.
+- **HEAD no existe en NINGÚN remoto** (unpushed) → NO borrar: listar en el informe como "decisión del usuario: push o descartar". Borrarlo es pérdida irreversible.
+
+Ejecución (con aprobación):
+```powershell
+git -C <padre> worktree remove --force <ruta-worktree>   # worktrees registrados
+git -C <padre> worktree prune                            # limpiar metadatos huérfanos del padre
+Remove-Item <clone-dead> -Recurse -Force                 # standalone; saltar los que fallen (en uso)
+```
+- El **padre** de worktrees candidatos NO se borra (es el repo primario, puede alojar worktrees vivos).
+- Medir `Get-Volume` antes/después y registrar Δ. Caso medido: worktrees + clones + huérfanos purgados = **+13 GB** en una pasada.
+- `Remove-Item` falla en dirs con ficheros bloqueados por procesos vivos (servidores MCP, language servers) → reportarlos como "bloqueados, cerrar proceso primero".
+
 ## ORDER OF OPERATIONS para limpieza futura (solo con aprobación explícita por fase)
 
 1. Limpieza interna (caches, node_modules, session-state muertos, docker prune con lista revisada antes)
@@ -90,6 +121,16 @@ docker system df && docker system df -v   # el build cache suele ser el mayor
 3. Compactar VHDX: `Optimize-VHD -Path <vhdx> -Mode Full` (consola admin) o `wsl --manage <distro> --set-sparse true`
 4. Pagefile de tamaño manual fijo + reboot (recupera decenas de GB si estaba en modo automático)
 5. Verificación: `Get-Volume` por fase, registrar Δ en el informe
+
+## Ejecución de limpieza en Windows — quirks de cachés (aprendido en limpieza real, ~30 GB)
+
+- **Re-medir SIEMPRE antes de borrar**: lo medido días antes puede haber crecido (Temp: de ~7 a ~13 GB en una semana).
+- `%LOCALAPPDATA%\Temp`: borrar el CONTENIDO con `Remove-Item -EA SilentlyContinue` y saltar bloqueados; nunca el dir raíz.
+- **`uv cache clean` se cuelga** esperando procesos `uv` activos → usar `uv cache clean --force`; si aún falla (ficheros de `archive-v0` bloqueados por un proceso vivo, p.ej. un servidor MCP), completar con `Remove-Item` saltando bloqueados.
+- `npm cache clean --force` y `pnpm store prune` pueden dejar restos → verificar tamaño tras el comando y completar con `Remove-Item`.
+- Caches con locks de procesos vivos (servidores MCP, language servers): ~1-3 GB quedan bloqueados; identificar el proceso (`Get-Process`) y cerrarlo desde la app dueña, NO forzar.
+- Tras cada fase: `Get-Volume` para registrar el Δ real (caso real: ~3 → 13 → 21 → 24 GB acumulados por fases).
+- El disco liberado NO arregla la presión de **memoria/commit** (pagefile se agranda con navegador/sesiones): informar aparte la presión de memoria de Chrome y pagefile manual 8-16 GB + reboot.
 
 ## NO TOCAR (salvaguardas)
 
