@@ -1,0 +1,17 @@
+name: impeccable
+origin: https://github.com/pbakaus/impeccable
+origin_path: plugin/skills/impeccable
+origin_ref: fc0f3c83518e0abe00ea49711196d39d43f7133e
+license: Apache-2.0
+category: creative
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: manual
+  authoritative: local
+tags:
+- ui
+- design
+- polish
+- animation

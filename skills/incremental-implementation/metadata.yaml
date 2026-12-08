@@ -1,0 +1,16 @@
+name: incremental-implementation
+origin: https://github.com/addyosmani/agent-skills
+origin_path: skills/incremental-implementation
+origin_ref: 57d90c8b288b6d87787e6451f24af6e095ef4488
+license: MIT
+category: engineering
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: manual
+  authoritative: local
+tags:
+- incremental
+- feature-flags
+- thin-slices

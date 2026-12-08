@@ -1,0 +1,17 @@
+name: ui-ux-pro-max
+origin: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
+origin_path: .claude/skills/ui-ux-pro-max
+origin_ref: dcb7d30481a199b2c34d8b55316a2e5b44c6fcc7
+license: MIT
+category: creative
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: manual
+  authoritative: local
+tags:
+- ui
+- ux
+- design-system
+- searchable-data

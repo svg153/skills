@@ -1,0 +1,16 @@
+name: grilling
+origin: https://github.com/mattpocock/skills
+origin_path: skills/productivity/grilling
+origin_ref: 9169c92c5e536f285f006f878095963b4afc675e
+license: MIT
+category: productivity
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: manual
+  authoritative: local
+tags:
+- planning
+- interview
+- stress-test
