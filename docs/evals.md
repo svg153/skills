@@ -135,7 +135,7 @@ The schedule (`17 4 * * 1`, Mondays 04:17 UTC) no longer runs all suites. `scrip
 
 ### Model and budget per suite class
 
-Waza 0.41.0 (the pin) supports `config.model`, `config.timeout_seconds` (and per-task `timeout_seconds`), `config.first_event_timeout_seconds` and a `--model` CLI override (checked against the source at tag `v0.41.0`). It still has **no max-turns / turn-cap setting** and no hard spend cap in `waza run` (AI-credit budgets exist only in the opt-in `compare collect` flow and are documented there as not atomic spending caps): `max_iterations` and `max_tool_calls` exist only as `behavior` grader rules that fail a task after the fact and do not stop spending. The per-task timeout is therefore the only hard cap.
+Waza 0.41.0 (the original cost-control implementation; the current pin is v0.42.3) supports `config.model`, `config.timeout_seconds` (and per-task `timeout_seconds`), `config.first_event_timeout_seconds` and a `--model` CLI override (checked against the source at tag `v0.41.0`). It still has **no max-turns / turn-cap setting** and no hard spend cap in `waza run` (AI-credit budgets exist only in the opt-in `compare collect` flow and are documented there as not atomic spending caps): `max_iterations` and `max_tool_calls` exist only as `behavior` grader rules that fail a task after the fact and do not stop spending. The per-task timeout is therefore the only hard cap.
 
 | Class | Suites | Model | Timeout per task |
 | --- | --- | --- | --- |
@@ -177,6 +177,9 @@ Weekly cost is now proportional to churn instead of constant. Shared-machinery c
 Actions > Trusted Behavioral Skill Evaluations > Run workflow, then either leave `suite` empty or tick `force_all`, keep `model: default`, run from the default branch. Or `gh workflow run eval-behavioral.yml -f force_all=true`.
 ## Interpreting workflow status
 
+The trusted runner verifies each attempted suite's fresh `results.json` and Waza exit code before continuing, independently of the optional credit cap. `RAN/PASS` means complete successful grader evidence; `RAN/FAIL` means completed behavioral failure (the suite remains red); `SKIPPED` and `ERROR` mean incomplete or invalid evidence and abort further suites. Missing reports, stale reports, empty graders, no judge verdict, incomplete trials and inconsistent counts or exit codes cannot create a green baseline. Offline regression fixtures exercise these cases; a deliberate negative control is not an operational error. This check is not a security sandbox or a proof that every configured grader was executed. Scheduled no-op runs remain explicitly skipped in their job summary and do not write a baseline.
+
+
 Do not infer behavioral evidence from the workflow name alone:
 
 - static Waza verification proves only schema/path/grader contract validity;
@@ -206,7 +209,7 @@ waza spec verify \
   --eval evals/planning/eval.yaml
 ```
 
-`./scripts/install-waza-ci.sh` is intentionally CI-specific: it pins Waza v0.41.0 and verifies the Linux x86_64 release SHA-256.
+`./scripts/install-waza-ci.sh` is intentionally CI-specific: it pins Waza v0.42.3 and verifies the Linux x86_64 release SHA-256.
 
 ## Task graders
 
