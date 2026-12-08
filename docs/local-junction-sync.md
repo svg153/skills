@@ -17,6 +17,39 @@ NTFS junctions instead of independent copies.
 Non-catalog infrastructure directories (for example `~\.codex\skills\_shared` and
 `.system`) are left untouched; only catalog skills are junctioned.
 
+## Remote-reference skills (stubs)
+
+Some catalog entries are **remote references**: their full payload lives in the
+official upstream repository, and this repo keeps only a stub
+(`SKILL.md` + `metadata.yaml` + top-level license/attribution files +
+`agents/openai.yaml` when present). The stub's `metadata.yaml` keeps the
+authoritative pointer: `origin`, `origin_path`, `origin_ref`, and `license`.
+
+Rationale: vendoring payloads of upstream skills that we never modify adds
+hundreds of files (~30 MB for the big ones) without value. The catalog still
+lists and distributes the skill, and its origin metadata records where the full
+payload comes from.
+
+Consequences:
+
+- `sync` stays on the `manual`/curated mode on purpose. These stubs are NOT
+  `download`-managed: the daily upstream-sync workflow must not re-vendor the
+  payload into this repo.
+- Installed junctions for a stub skill resolve to the stub. When the full skill
+  is needed locally, materialize the payload on demand from the official
+  repository, outside this repo, for example:
+
+```bat
+git clone https://github.com/<owner>/<repo> "%TEMP%\<repo>"
+robocopy "%TEMP%\<repo>\<origin_path>" "%USERPROFILE%\.copilot\skills-upstream\<name>" /E
+```
+
+  or install it with the skills CLI directly from upstream
+  (`npx skills add <owner>/<repo>`), and point the junction at that copy
+  instead of the repo stub.
+- To update a stub to a newer upstream revision, change `origin_ref` in
+  `metadata.yaml` in a normal PR; do not commit the payload.
+
 ## Why
 
 - One edit propagates to every agent runtime: no copy drift between `.copilot`,
