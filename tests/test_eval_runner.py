@@ -102,7 +102,7 @@ class RunnerControls(unittest.TestCase):
         waza = self.bin / "waza"
         waza.write_text(FAKE_WAZA)
         waza.chmod(0o755)
-        self.log = base / "calls"
+        self.log = self.bin / "calls"
         self.results = base / "results"
 
     def run_wrapper(self, mode, calibration=False):
