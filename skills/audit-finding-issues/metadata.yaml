@@ -1,0 +1,15 @@
+name: audit-finding-issues
+origin: https://github.com/svg153/skills
+origin_path: skills/audit-finding-issues
+category: github
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: local
+  authoritative: local
+tags:
+- audit
+- issues
+- review
+- evidence

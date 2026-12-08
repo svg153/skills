@@ -18,7 +18,8 @@
         "personal-agentic-delivery",
         "open-source-repo-bootstrap",
         "ci-capacity-fallback",
-        "copilot-review-recovery"
+        "copilot-review-recovery",
+        "audit-finding-issues"
       ]
     },
     {
@@ -59,7 +60,9 @@
         "better-ui",
         "software-factory-ops",
         "windows-agent-shell-quirks",
-        "session-handoff-prompt"
+        "session-handoff-prompt",
+        "perf-complexity-regression",
+        "ast-architecture-guards"
       ]
     },
     {

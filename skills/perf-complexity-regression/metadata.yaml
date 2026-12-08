@@ -1,0 +1,15 @@
+name: perf-complexity-regression
+origin: https://github.com/svg153/skills
+origin_path: skills/perf-complexity-regression
+category: engineering
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: local
+  authoritative: local
+tags:
+- python
+- performance
+- profiling
+- testing
