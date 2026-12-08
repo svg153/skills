@@ -86,6 +86,8 @@ fi
 
 command -v waza >/dev/null || { echo "::error::waza is not on PATH" >&2; exit 2; }
 git -C "$root" rev-parse --git-dir >/dev/null 2>&1 || { echo "::error::$root is not a git checkout" >&2; exit 2; }
+export GITHUB_SHA="$(git -C "$root" rev-parse HEAD)"
+export WAZA_VERSION_OBSERVED="$(waza --version)"
 
 # Resolve the suite list to absolute paths once, before anything can change the tree.
 mapfile -t suites < <(find "$root/evals" -mindepth 2 -maxdepth 2 -name eval.yaml -print | sort)
@@ -228,10 +230,11 @@ for index in "${!job_specs[@]}"; do
   # Missing reports must not disappear from the glob used for cost accounting.
   evidence_args=()
   [[ "$calibration_only" == true ]] && evidence_args+=(--calibration)
-  if ! python3 "$root/scripts/eval_cost.py" evidence "$out/results.json" --exit-code "$suite_exit" --contract "$contract" --junit "$out/junit.xml" "${evidence_args[@]}"; then
+  if ! python3 "$root/scripts/eval_cost.py" evidence "$out/results.json" --exit-code "$suite_exit" --contract "$contract" --junit "$out/junit.xml" --status-output "$out/evidence-status.json" "${evidence_args[@]}"; then
     echo "::error::suite ${skill} has incomplete or invalid behavioral evidence; aborting before further spend." >&2
     exit 1
   fi
+  cp "$contract" "$out/declared-contract.json" || exit 1
   # Cumulative AI-credit guard between suites. Waza has no atomic spend cap (its
   # execution budgets cover wall time, model turns and tool calls only), so a run can
   # overshoot the cap by at most one suite. It fails closed: unreported or unparsable

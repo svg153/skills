@@ -304,6 +304,18 @@ class EvidenceStatusTests(unittest.TestCase):
         tasks[1]["runs"][0]["validations"]["independent_judge"]["details"]["failures"] = ""
         self.assertFalse(ec.calibration_result(data)[0])
 
+    def test_normalized_evidence_preserves_status_and_counts(self):
+        data = self.report(False)
+        data["config"].update(model_id="claude-haiku-5.5", judge_model="claude-haiku-4.5")
+        data["summary"]["usage"] = {"ai_credits": 1.5, "model_metrics": {"claude-haiku-5.5": {}}}
+        cell = ec.cell_evidence(data, {}, "RAN/FAIL", "actual failure", 1)
+        self.assertEqual(cell["tasks"][0]["pass_rate"], 0)
+        self.assertEqual(cell["tasks"][0]["graders"]["judge"]["failed"], 1)
+        self.assertEqual(cell["observed_usage_models"], ["claude-haiku-5.5"])
+        self.assertEqual(cell["ai_credits"], 1.5)
+        self.assertEqual(ec.cell_evidence(data, {}, "ERROR", "timeout", 1)["tasks"], [])
+        self.assertEqual(ec.cell_evidence(data, {}, "RAN/FAIL", "control", 1, True)["kind"], "calibration")
+
     def test_declared_grader_and_task_coverage(self):
         data = self.report()
         data["tasks"][0]["runs"][0]["validations"]["judge"]["type"] = "prompt"
