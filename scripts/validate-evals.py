@@ -167,6 +167,8 @@ def main(argv: list[str] | None = None) -> None:
                 f"{eval_path.relative_to(ROOT)}: config.model must be one of {', '.join(ALLOWED_MODELS)} "
                 "(or omitted for the Copilot default)"
             )
+        if isinstance(config, dict) and "judge_model" in config and config["judge_model"] not in ALLOWED_MODELS:
+            errors.append(f"{eval_path.relative_to(ROOT)}: config.judge_model must be in the model registry")
         if isinstance(config, dict):
             timeout = config.get("timeout_seconds")
             if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 600:

@@ -25,17 +25,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Models a dispatcher may select. Keep in sync with ALLOWED_MODELS in
-# scripts/run-behavioral-suites.sh and the `model` choices in the workflow
-# (tests/test_eval_cost.py enforces this). "default" means: no override, use each
-# suite's config.model (or the Copilot default when the suite sets none).
-ALLOWED_MODELS = ("claude-haiku-4.5", "claude-sonnet-4.6")
+# Single source of truth for dispatch admission. A documented ID is not a
+# guarantee that the current credential can use it or that a skill passes.
+MODEL_REGISTRY = json.loads((ROOT / "config/eval-models.json").read_text(encoding="utf-8"))
+ALLOWED_MODELS = tuple(model["id"] for model in MODEL_REGISTRY["models"] if model["dispatch"])
+DEFAULT_ACTOR = MODEL_REGISTRY["default_actor"]
 
 # Changing any of these invalidates every suite's last result. scripts/eval_cost.py
 # is intentionally absent: it only decides what to run and is unit-tested, so editing
 # it must not trigger a full paid run.
 SHARED_PATHS = (
     "scripts/run-behavioral-suites.sh",
+    "config/eval-models.json",
     "scripts/install-waza-ci.sh",
     ".github/workflows/eval-behavioral.yml",
 )
@@ -429,6 +430,9 @@ def main(argv: list[str] | None = None) -> int:
     guard = sub.add_parser("guard")
     guard.add_argument("results_root")
     guard.add_argument("--cap", type=float, required=True)
+    model = sub.add_parser("model")
+    model.add_argument("id", nargs="?")
+    model.add_argument("--default-actor", action="store_true")
     evidence = sub.add_parser("evidence")
     evidence.add_argument("report")
     evidence.add_argument("--exit-code", type=int, required=True)
@@ -437,6 +441,14 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_select(args)
     if args.cmd == "guard":
         return _cmd_guard(args)
+    if args.cmd == "model":
+        if args.default_actor:
+            print(DEFAULT_ACTOR)
+            return 0
+        if args.id not in ALLOWED_MODELS:
+            print(f"::error::model {args.id!r} is not in the evaluation registry", file=sys.stderr)
+            return 2
+        return 0
     if args.cmd == "evidence":
         return _cmd_evidence(args)
     sys.stdout.write(render_summary(Path(args.results_root), args.model))

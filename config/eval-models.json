@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "reviewed_on": "2026-12-09",
+  "sources": {
+    "cli": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference#supported-models",
+    "availability": "https://docs.github.com/en/copilot/reference/ai-models/supported-models",
+    "pricing": "https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing"
+  },
+  "default_actor": "claude-haiku-4.5",
+  "models": [
+    {
+      "id": "claude-haiku-5.5",
+      "family": "anthropic",
+      "tier": "small",
+      "profile": "economical",
+      "lifecycle": "current",
+      "dispatch": true,
+      "qualification": "documented_id_unverified_account"
+    },
+    {
+      "id": "claude-sonnet-5.5",
+      "family": "anthropic",
+      "tier": "medium",
+      "profile": "behavior",
+      "lifecycle": "current",
+      "dispatch": true,
+      "qualification": "documented_id_unverified_account"
+    },
+    {
+      "id": "gpt-6-luna",
+      "family": "openai",
+      "tier": "small",
+      "profile": "alternate_family",
+      "lifecycle": "current",
+      "dispatch": true,
+      "qualification": "documented_id_unverified_account"
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "family": "openai",
+      "tier": "large",
+      "profile": "advanced",
+      "lifecycle": "current",
+      "dispatch": true,
+      "qualification": "documented_id_unverified_account"
+    },
+    {
+      "id": "claude-opus-5.5",
+      "family": "anthropic",
+      "tier": "large",
+      "profile": "advanced",
+      "lifecycle": "current",
+      "dispatch": true,
+      "qualification": "documented_id_unverified_account"
+    },
+    {
+      "id": "claude-haiku-4.5",
+      "family": "anthropic",
+      "tier": "small",
+      "profile": "historical",
+      "lifecycle": "legacy",
+      "dispatch": true,
+      "qualification": "calibration_verified",
+      "evidence": "https://github.com/svg153/skills/actions/runs/48185643933"
+    },
+    {
+      "id": "claude-sonnet-4.6",
+      "family": "anthropic",
+      "tier": "medium",
+      "profile": "historical",
+      "lifecycle": "retired_except_eligible_annual_plans",
+      "dispatch": true,
+      "qualification": "legacy_id_account_unverified"
+    }
+  ],
+  "candidates": [
+    {
+      "name": "MAI Code 2 Flash",
+      "family": "microsoft",
+      "tier": "small",
+      "profile": "ultra_low_cost",
+      "qualification": "verify_exact_sdk_id_and_account",
+      "promotion_ends": "2027-05-17"
+    }
+  ]
+}

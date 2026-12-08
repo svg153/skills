@@ -14,14 +14,38 @@ on:
         default: false
         type: boolean
       model:
-        description: 'Optional model override for every selected suite (allowlisted). `default` keeps each suite''s config.model (routing suites: claude-haiku-4.5; others: Copilot default).'
+        description: 'Optional model override for every selected suite (allowlisted). `default` uses the suite model or the pinned registry fallback.'
         required: false
         default: 'default'
         type: choice
         options:
           - default
+          - claude-haiku-5.5
+          - claude-sonnet-5.5
+          - gpt-6-luna
+          - gpt-6.2-sol
+          - claude-opus-5.5
           - claude-haiku-4.5
           - claude-sonnet-4.6
+      judge_model:
+        description: 'Optional independent prompt judge override. default keeps suite/grader policy.'
+        required: false
+        default: 'default'
+        type: choice
+        options:
+          - default
+          - claude-haiku-5.5
+          - claude-sonnet-5.5
+          - gpt-6-luna
+          - gpt-6.2-sol
+          - claude-opus-5.5
+          - claude-haiku-4.5
+          - claude-sonnet-4.6
+      inventory_only:
+        description: 'Only list available SDK model IDs (no model task execution).'
+        required: false
+        default: false
+        type: boolean
       max_credits:
         description: 'Fail-closed cumulative AI-credit cap for this run, checked between suites (0 disables). Default 50; raise explicitly to fund a full baseline.'
         required: false
@@ -105,9 +129,19 @@ jobs:
           bash scripts/install-waza-ci.sh "$RUNNER_TEMP/waza"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
+      - name: Discover available Copilot model IDs (no inference)
+        if: steps.credentials.outputs.available == 'true' && inputs.inventory_only == true
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ steps.credentials.outputs.mode == 'actions-token' && github.token || '' }}
+        run: |
+          set -euo pipefail
+          waza models --json > "$RUNNER_TEMP/waza-models.json"
+          python3 -c 'import json,sys; print("\n".join(sorted(m["id"] for m in json.load(open(sys.argv[1])))))' "$RUNNER_TEMP/waza-models.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Select suites to evaluate
         id: select
-        if: steps.credentials.outputs.available == 'true'
+        if: steps.credentials.outputs.available == 'true' && inputs.inventory_only != true
         shell: bash
         env:
           # Only this step sees a GitHub token (read-only artifact listing); the step
@@ -119,6 +153,7 @@ jobs:
           SUITE_INPUT: ${{ inputs.suite }}
           FORCE_ALL: ${{ inputs.force_all }}
           MODEL_INPUT: ${{ inputs.model }}
+          JUDGE_INPUT: ${{ inputs.judge_model }}
         run: |
           set -euo pipefail
           artifacts="$RUNNER_TEMP/baseline-artifacts.json"
@@ -135,7 +170,7 @@ jobs:
           # suite on the default branch with each suite's own model may write one.
           marker=false
           if [[ "$REF_NAME" == "$DEFAULT_BRANCH" ]] && grep -q '^run=true$' "$RUNNER_TEMP/selection.txt"; then
-            if [[ "$GITHUB_EVENT_NAME" == schedule ]] || { [[ -z "${SUITE_INPUT:-}" || "${FORCE_ALL:-}" == true ]] && [[ "${MODEL_INPUT:-default}" == default ]]; }; then
+            if [[ "$GITHUB_EVENT_NAME" == schedule ]] || { [[ -z "${SUITE_INPUT:-}" || "${FORCE_ALL:-}" == true ]] && [[ "${MODEL_INPUT:-default}" == default ]] && [[ "${JUDGE_INPUT:-default}" == default ]]; }; then
               marker=true
             fi
           fi
@@ -162,6 +197,7 @@ jobs:
           AUTH_MODE: ${{ steps.credentials.outputs.mode }}
           SUITES: ${{ steps.select.outputs.suites }}
           WAZA_MODEL: ${{ inputs.model }}
+          WAZA_JUDGE_MODEL: ${{ inputs.judge_model }}
           WAZA_MAX_CREDITS: ${{ inputs.max_credits || '50' }}
         run: |
           set -uo pipefail
