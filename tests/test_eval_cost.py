@@ -291,15 +291,19 @@ class EvidenceStatusTests(unittest.TestCase):
 class ConsistencyTests(unittest.TestCase):
     def test_allowlist_matches_script_workflow_and_suites(self):
         script = (ROOT / "scripts/run-behavioral-suites.sh").read_text(encoding="utf-8")
-        match = re.search(r"^ALLOWED_MODELS=\(([^)]*)\)", script, re.MULTILINE)
-        self.assertIsNotNone(match)
-        self.assertEqual(tuple(match.group(1).split()), ec.ALLOWED_MODELS)
-
+        self.assertIn('eval_cost.py" model "$model_override"', script)
+        self.assertIn('eval_cost.py" model "$judge_override"', script)
+        self.assertIn(ec.DEFAULT_ACTOR, ec.ALLOWED_MODELS)
+        self.assertEqual(len(set(ec.ALLOWED_MODELS)), len(ec.ALLOWED_MODELS))
         workflow = (ROOT / ".github/workflows/eval-behavioral.yml").read_text(encoding="utf-8")
-        options = re.search(r"type: choice\n\s+options:\n((?:\s+- .+\n)+)", workflow)
-        self.assertIsNotNone(options)
-        listed = tuple(line.strip()[2:] for line in options.group(1).splitlines())
-        self.assertEqual(listed, ("default",) + ec.ALLOWED_MODELS)
+        options = re.findall(r"type: choice\n\s+options:\n((?:\s+- .+\n)+)", workflow)
+        self.assertEqual(len(options), 2)
+        for block in options:
+            listed = tuple(line.strip()[2:] for line in block.splitlines())
+            self.assertEqual(listed, ("default",) + ec.ALLOWED_MODELS)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(ec.main(["model", "not-a-model"]), 2)
+        self.assertEqual(ec.main(["model", "claude-haiku-5.5"]), 0)
 
         for spec in (ROOT / "evals").glob("*/eval.yaml"):
             m = re.search(r"^  model:\s*(\S+)", spec.read_text(encoding="utf-8"), re.MULTILINE)

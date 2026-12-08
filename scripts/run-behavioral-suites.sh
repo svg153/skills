@@ -37,20 +37,19 @@ if [[ -n "$suite_filter" ]]; then
   done
 fi
 
-# Optional model override (WAZA_MODEL), allowlisted. Empty or "default" keeps each
-# suite's config.model. Keep in sync with ALLOWED_MODELS in scripts/eval_cost.py.
-ALLOWED_MODELS=(claude-haiku-4.5 claude-sonnet-4.6)
+# Actor and optional judge overrides share the Python model registry.
 model_args=()
 model_override="${WAZA_MODEL:-}"
+judge_override="${WAZA_JUDGE_MODEL:-}"
 if [[ -n "$model_override" && "$model_override" != "default" ]]; then
-  allowed=0
-  for m in "${ALLOWED_MODELS[@]}"; do [[ "$m" == "$model_override" ]] && allowed=1; done
-  if [[ $allowed -ne 1 ]]; then
-    echo "::error::model '$model_override' is not in the allowlist (${ALLOWED_MODELS[*]})" >&2
-    exit 2
-  fi
+  python3 "$root/scripts/eval_cost.py" model "$model_override" || exit 2
   model_args=(--model "$model_override")
 fi
+if [[ -n "$judge_override" && "$judge_override" != "default" ]]; then
+  python3 "$root/scripts/eval_cost.py" model "$judge_override" || exit 2
+  model_args+=(--judge-model "$judge_override")
+fi
+default_actor="$(python3 "$root/scripts/eval_cost.py" model --default-actor)" || exit 2
 
 max_credits="${WAZA_MAX_CREDITS:-}"
 if [[ -n "$max_credits" && ! "$max_credits" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
@@ -147,8 +146,16 @@ for spec in "${suites[@]}"; do
   protect_checkout
   # Relative spec path inside the copy keeps skill and task paths resolved exactly
   # as they were; every output path is absolute.
+  suite_args=("${model_args[@]}")
+  # Catalog config.model is a simple scalar. With no override or configured model,
+  # choose a pinned, calibrated fallback rather than Waza auto routing.
+  if [[ -z "$model_override" || "$model_override" == "default" ]]; then
+    if ! grep -Eq '^  model:[[:space:]]*[^[:space:]#]+' "$spec"; then
+      suite_args+=(--model "$default_actor")
+    fi
+  fi
   suite_exit=0
-  (cd "$snap" && waza run "evals/$skill/eval.yaml" "${model_args[@]}" \
+  (cd "$snap" && waza run "evals/$skill/eval.yaml" "${suite_args[@]}" \
       --output "$out/results.json" \
       --reporter "junit:$out/junit.xml" \
       --transcript-dir "$out/transcripts") || suite_exit=$?
