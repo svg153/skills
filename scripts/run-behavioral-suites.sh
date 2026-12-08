@@ -126,6 +126,10 @@ for spec in "${suites[@]}"; do
   skill="$(basename "$(dirname "$spec")")"
   out="$results_root/$skill"
   snap="$snap_base/$skill"
+  if [[ -e "$out/results.json" || -e "$out/junit.xml" ]]; then
+    echo "::error::suite ${skill} has stale evidence; use a fresh results directory" >&2
+    exit 2
+  fi
   echo "Evaluating ${skill} (isolated copy: $snap)"
 
   mkdir -p "$snap"
@@ -143,10 +147,12 @@ for spec in "${suites[@]}"; do
   protect_checkout
   # Relative spec path inside the copy keeps skill and task paths resolved exactly
   # as they were; every output path is absolute.
-  if ! (cd "$snap" && waza run "evals/$skill/eval.yaml" "${model_args[@]}" \
+  suite_exit=0
+  (cd "$snap" && waza run "evals/$skill/eval.yaml" "${model_args[@]}" \
       --output "$out/results.json" \
       --reporter "junit:$out/junit.xml" \
-      --transcript-dir "$out/transcripts"); then
+      --transcript-dir "$out/transcripts") || suite_exit=$?
+  if [[ "$suite_exit" -ne 0 ]]; then
     status=1
   fi
   restore_permissions
@@ -155,6 +161,12 @@ for spec in "${suites[@]}"; do
   if [[ "$after" != "$baseline" ]]; then
     echo "::error::suite '${skill}' modified the runner checkout. Results after it are not trustworthy; aborting." >&2
     diff <(printf '%s\n' "$baseline") <(printf '%s\n' "$after") | head -50 >&2 || true
+    exit 1
+  fi
+  # Verify every attempted suite, even when the optional budget guard is disabled.
+  # Missing reports must not disappear from the glob used for cost accounting.
+  if ! python3 "$root/scripts/eval_cost.py" evidence "$out/results.json" --exit-code "$suite_exit"; then
+    echo "::error::suite ${skill} has incomplete or invalid behavioral evidence; aborting before further spend." >&2
     exit 1
   fi
   # Cumulative AI-credit guard between suites. Waza has no atomic spend cap (its
