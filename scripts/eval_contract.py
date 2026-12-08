@@ -29,18 +29,24 @@ def grader_map(items) -> dict[str, str]:
     return result
 
 
-def declared_contract(path: Path) -> dict:
+def declared_contract(path: Path, actor=None, judge=None, trial_override=0, fallback=None) -> dict:
     spec = read_mapping(path)
     config = spec.get("config")
     if not isinstance(config, dict):
         raise ValueError("missing eval config")
-    trials = config.get("trials_per_task", 1)
+    trials = trial_override or config.get("trials_per_task", 1)
+    model = actor or config.get("model") or fallback
+    judge_model = judge or config.get("judge_model") or model
     if type(trials) is not int or trials < 1:
         raise ValueError("invalid trial count")
     if spec.get("tasks") != ["tasks/*.yaml"]:
         raise ValueError("catalog contract requires tasks/*.yaml")
     common = grader_map(spec.get("graders", []))
     tasks = {}
+    grader_models = set()
+    for grader in spec.get("graders", []):
+        if grader.get("type") == "prompt" and isinstance(grader.get("config"), dict) and grader["config"].get("model"):
+            grader_models.add(grader["config"]["model"])
     for task_path in sorted(path.parent.glob("tasks/*.yaml")):
         task = read_mapping(task_path)
         task_id = task.get("id")
@@ -49,6 +55,9 @@ def declared_contract(path: Path) -> dict:
         if task.get("checkpoints"):
             raise ValueError("checkpoint evidence is not yet supported by the catalog contract")
         own = grader_map(task.get("graders", []))
+        for grader in task.get("graders", []):
+            if grader.get("type") == "prompt" and isinstance(grader.get("config"), dict) and grader["config"].get("model"):
+                grader_models.add(grader["config"]["model"])
         if common.keys() & own.keys():
             raise ValueError("duplicate task/eval grader identity")
         effective = {**common, **own}
@@ -57,14 +66,19 @@ def declared_contract(path: Path) -> dict:
         tasks[task_id] = effective
     if not tasks:
         raise ValueError("no declared tasks")
-    return {"trials": trials, "tasks": tasks, "model": config.get("model")}
+    return {"trials": trials, "tasks": tasks, "model": model, "judge_model": judge_model,
+            "grader_models": sorted(grader_models)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("spec", type=Path)
+    parser.add_argument("--actor")
+    parser.add_argument("--judge")
+    parser.add_argument("--fallback")
+    parser.add_argument("--trials", type=int, default=0)
     args = parser.parse_args()
-    print(json.dumps(declared_contract(args.spec)))
+    print(json.dumps(declared_contract(args.spec, args.actor, args.judge, args.trials, args.fallback)))
 
 
 if __name__ == "__main__":

@@ -19,6 +19,9 @@ import sys
 import yaml
 
 args = sys.argv[1:]
+if args[0] == "models":
+    print(json.dumps([{"id": m} for m in ("claude-haiku-4.5", "claude-haiku-5.5", "mai-code-2-flash")]))
+    sys.exit(0)
 mode = os.environ["FAKE_MODE"]
 spec = Path(args[1])
 with open(os.environ["FAKE_LOG"], "a") as log:
@@ -32,6 +35,9 @@ if mode == "setup":
 if mode == "malformed":
     out.write_text("{bad")
     sys.exit(0)
+actor = args[args.index("--model") + 1]
+judge = args[args.index("--judge-model") + 1]
+trials = int(args[args.index("--trials") + 1]) if "--trials" in args else 1
 tasks = []
 for path in sorted(spec.parent.glob("tasks/*.yaml")):
     declared = yaml.safe_load(path.read_text())
@@ -54,12 +60,12 @@ for path in sorted(spec.parent.glob("tasks/*.yaml")):
         if mode == "calibration-broken":
             validations["independent_judge"]["details"]["prompt"] = "criteria only"
     runs = [] if status == "skipped" else [{"status": status, "validations": validations,
-        "final_output": "WAZA_CALIBRATION_42"}]
+        "final_output": "WAZA_CALIBRATION_42"}] * trials
     tasks.append({"test_id": task_id, "status": status, "runs": runs})
 counts = {s: sum(t["status"] == s for t in tasks) for s in ("passed", "failed", "error", "skipped")}
 credits = 11 if mode == "budget" else 0.5
 usage = {} if mode == "missingcredit" else {"ai_credits": credits}
-data = {"config": {"engine_type": "copilot-sdk", "model_id": "claude-haiku-4.5", "runs_per_test": 1},
+data = {"config": {"engine_type": "copilot-sdk", "model_id": actor, "judge_model": judge, "runs_per_test": trials},
         "summary": {"total_tests": len(tasks), "succeeded": counts["passed"], "failed": counts["failed"],
                     "errors": counts["error"], "skipped": counts["skipped"], "usage": usage}, "tasks": tasks}
 out.write_text(json.dumps(data))
@@ -105,16 +111,17 @@ class RunnerControls(unittest.TestCase):
         self.log = self.bin / "calls"
         self.results = base / "results"
 
-    def run_wrapper(self, mode, calibration=False):
+    def run_wrapper(self, mode, calibration=False, matrix="", trials="0", suite=""):
         env = os.environ.copy()
         for name in ("COPILOT_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "WAZA_MODEL", "WAZA_JUDGE_MODEL"):
             env.pop(name, None)
         env.update(PATH=str(self.bin) + os.pathsep + env["PATH"],
                    FAKE_MODE=mode, FAKE_LOG=str(self.log), FAKE_CHECKOUT=str(self.root),
                    RUNNER_TEMP=self.temp.name, WAZA_MAX_CREDITS="10",
-                   WAZA_CALIBRATION_ONLY="true" if calibration else "false")
+                   WAZA_CALIBRATION_ONLY="true" if calibration else "false",
+                   WAZA_MODELS=matrix, WAZA_TRIALS=trials)
         proc = subprocess.run(["bash", str(self.root / "scripts/run-behavioral-suites.sh"),
-                               str(self.results)], env=env, text=True, capture_output=True, timeout=30)
+                               str(self.results), suite], env=env, text=True, capture_output=True, timeout=30)
         calls = self.log.read_text().splitlines() if self.log.exists() else []
         return proc, calls
 
@@ -155,6 +162,20 @@ class RunnerControls(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(len(calls), 1)
         self.assertIn("Calibration: PASS", p.stdout)
+
+    def test_matrix_has_distinct_evidence_and_explicit_trials(self):
+        p, calls = self.run_wrapper("pass", matrix="mai-code-2-flash,claude-haiku-5.5", trials="2", suite="alpha")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(len(calls), 2)
+        for model in ("mai-code-2-flash", "claude-haiku-5.5"):
+            data = json.loads((self.results / ("alpha--" + model) / "results.json").read_text())
+            self.assertEqual(data["config"]["model_id"], model)
+            self.assertEqual(data["config"]["runs_per_test"], 2)
+
+    def test_unavailable_matrix_model_aborts_before_inference(self):
+        p, calls = self.run_wrapper("pass", matrix="claude-haiku-5.5,claude-sonnet-5.5", suite="alpha")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertEqual(calls, [])
 
     def test_missing_candidate_evidence_is_red(self):
         p, calls = self.run_wrapper("calibration-broken", calibration=True)

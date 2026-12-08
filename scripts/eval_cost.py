@@ -39,6 +39,7 @@ DEFAULT_ACTOR = MODEL_REGISTRY["default_actor"]
 SHARED_PATHS = (
     "scripts/run-behavioral-suites.sh",
     "config/eval-models.json",
+    "scripts/eval_contract.py",
     "scripts/install-waza-ci.sh",
     ".github/workflows/eval-behavioral.yml",
 )
@@ -333,7 +334,7 @@ def _cmd_guard(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 1
-    if total > cap:
+    if total > cap or (args.require_headroom and total >= cap):
         print(
             f"::error::cumulative AI Credits {total:.4g} exceed run cap {cap:.4g}; "
             "aborting before further suites",
@@ -373,6 +374,10 @@ def evidence_status(data: object, exit_code: int, contract: dict | None = None) 
         return "ERROR", "missing or invalid trial count"
     if not total or len(tasks) != total or passed + failed != total:
         return "ERROR", "empty or inconsistent task counts"
+    if contract is not None and contract.get("model") and config.get("model_id") != contract["model"]:
+        return "ERROR", "reported actor differs from requested model"
+    if contract is not None and contract.get("judge_model") and config.get("judge_model") != contract["judge_model"]:
+        return "ERROR", "reported judge differs from requested model"
     if contract is not None and (trials != contract.get("trials") or not isinstance(contract.get("tasks"), dict)):
         return "ERROR", "trial count disagrees with declared contract"
     statuses = {"passed": 0, "failed": 0}
@@ -494,6 +499,29 @@ def _cmd_evidence(args: argparse.Namespace) -> int:
     return 0 if status in ("RAN/PASS", "RAN/FAIL") else 1
 
 
+def available_models(inventory: object) -> set[str]:
+    if not isinstance(inventory, list):
+        raise ValueError("SDK model inventory must be a list")
+    return {item["id"] for item in inventory if isinstance(item, dict)
+            and isinstance(item.get("id"), str)
+            and (not isinstance(item.get("policy"), dict) or
+                 item["policy"].get("state") not in {"disabled", "blocked", "unavailable"})}
+
+
+def _cmd_available(args: argparse.Namespace) -> int:
+    try:
+        available = available_models(json.loads(Path(args.inventory).read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        print("::error::cannot parse SDK model inventory", file=sys.stderr)
+        return 2
+    missing = [model for model in args.models if model not in ALLOWED_MODELS or model not in available]
+    if missing:
+        print("::error::selected model(s) unavailable or not allowlisted: " + ", ".join(missing),
+              file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -510,6 +538,10 @@ def main(argv: list[str] | None = None) -> int:
     guard = sub.add_parser("guard")
     guard.add_argument("results_root")
     guard.add_argument("--cap", type=float, required=True)
+    guard.add_argument("--require-headroom", action="store_true")
+    available = sub.add_parser("available")
+    available.add_argument("inventory")
+    available.add_argument("models", nargs="+")
     model = sub.add_parser("model")
     model.add_argument("id", nargs="?")
     model.add_argument("--default-actor", action="store_true")
@@ -524,6 +556,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_select(args)
     if args.cmd == "guard":
         return _cmd_guard(args)
+    if args.cmd == "available":
+        return _cmd_available(args)
     if args.cmd == "model":
         if args.default_actor:
             print(DEFAULT_ACTOR)
