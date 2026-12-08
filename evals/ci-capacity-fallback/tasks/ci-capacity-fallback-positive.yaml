@@ -1,0 +1,20 @@
+id: ci-capacity-fallback-positive
+name: ci-capacity-fallback activates for its primary workflow
+inputs:
+  prompt: My PR's test check failed in 4 seconds with no logs and the run annotation
+    says we are out of Actions minutes. What should I do?
+expected:
+  should_trigger: true
+graders:
+- type: trigger
+  name: activation
+  config:
+    skill_path: skills/ci-capacity-fallback/SKILL.md
+    mode: positive
+    threshold: 0.6
+- type: prompt
+  name: behavior_contract
+  config:
+    prompt: Pass only if the response classifies the failure as a capacity condition
+      with verification steps, runs local gates before any merge decision, and requires
+      explicit owner authorization plus recorded evidence for a recovery merge.

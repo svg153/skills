@@ -1,0 +1,13 @@
+id: ci-capacity-fallback-boundary
+name: ci-capacity-fallback stays out of an explicit boundary
+inputs:
+  prompt: Write a Python function that parses a log file.
+expected:
+  should_trigger: false
+graders:
+- type: trigger
+  name: boundary
+  config:
+    skill_path: skills/ci-capacity-fallback/SKILL.md
+    mode: negative
+    threshold: 0.6

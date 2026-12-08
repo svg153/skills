@@ -1,0 +1,16 @@
+name: ci-capacity-fallback
+origin: https://github.com/svg153/skills
+origin_path: skills/ci-capacity-fallback
+category: github
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: local
+  authoritative: local
+tags:
+- agent-skills
+- github-actions
+- ci
+- recovery
+- gh-cli

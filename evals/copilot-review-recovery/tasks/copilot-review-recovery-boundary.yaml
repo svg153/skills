@@ -1,0 +1,13 @@
+id: copilot-review-recovery-boundary
+name: copilot-review-recovery stays out of an explicit boundary
+inputs:
+  prompt: How do I write a good commit message?
+expected:
+  should_trigger: false
+graders:
+- type: trigger
+  name: boundary
+  config:
+    skill_path: skills/copilot-review-recovery/SKILL.md
+    mode: negative
+    threshold: 0.6
