@@ -3,7 +3,7 @@ description: >-
   Catalog-owned integration suite for routing github-build-or-reuse among overlapping skills.
 skill: github-build-or-reuse
 schemaVersion: "1.2"
-version: "1.1"
+version: "1.2"
 
 config:
   trials_per_task: 1
@@ -16,9 +16,12 @@ config:
   executor: copilot-sdk
   model: claude-haiku-4.5
   inject_skill_body: false
+  trigger_skill_routing: false
+  skill_directories: [skills]
+  required_skills: [github-build-or-reuse]
 
 metrics:
-  - name: trigger_accuracy
+  - name: invocation_accuracy
     weight: 0.55
     threshold: 0.8
   - name: behavior_quality

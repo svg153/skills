@@ -98,6 +98,46 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+ROUTING_GRADERS = {"trigger", "skill_invocation"}
+
+
+def routing_errors(graders: list, should_trigger: bool, skill: str, skill_path: str,
+                   suite_config: dict) -> list[str]:
+    routing = [g for g in graders if isinstance(g, dict) and g.get("type") in ROUTING_GRADERS]
+    if len(routing) != 1:
+        return ["exactly one routing grader (trigger or skill_invocation) is required"]
+    grader = routing[0]
+    cfg = grader.get("config")
+    if not isinstance(cfg, dict):
+        return ["routing grader config is required"]
+    errors = []
+    if grader["type"] == "trigger":
+        mode = "positive" if should_trigger else "negative"
+        if cfg.get("mode") != mode:
+            errors.append(f"trigger mode must be {mode!r}")
+        if cfg.get("skill_path") != skill_path:
+            errors.append(f"trigger skill_path must be {skill_path!r}")
+        return errors
+    # Event-based routing requires natural skill discovery, not injected body or nudge.
+    if suite_config.get("inject_skill_body") is not False or suite_config.get("trigger_skill_routing") is True:
+        errors.append("skill_invocation routing requires inject_skill_body: false and no routing nudge")
+    required = cfg.get("required_skills", [])
+    forbidden = cfg.get("forbidden_skills", [])
+    if not isinstance(required, list) or not isinstance(forbidden, list) or not all(
+            isinstance(name, str) and name for name in required + forbidden):
+        return errors + ["required_skills/forbidden_skills must be lists of names"]
+    if set(required) & set(forbidden):
+        errors.append("required and forbidden skills overlap")
+    if should_trigger:
+        if skill not in required or skill in forbidden:
+            errors.append(f"positive invocation must require {skill!r} and not forbid it")
+        if cfg.get("mode") not in {"any_order", "in_order", "exact_match"}:
+            errors.append("positive invocation requires an explicit matching mode")
+    elif skill not in forbidden or skill in required:
+        errors.append(f"negative invocation must forbid {skill!r} and not require it")
+    return errors
+
+
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     if args.resolve_skill_dir:
@@ -247,37 +287,19 @@ def main(argv: list[str] | None = None) -> None:
                 errors.append(f"{task_path.relative_to(ROOT)}: at least one top-level grader is required")
                 continue
 
-            trigger_graders = [
-                grader for grader in graders
-                if isinstance(grader, dict) and grader.get("type") == "trigger"
-            ]
-            if len(trigger_graders) != 1:
-                errors.append(f"{task_path.relative_to(ROOT)}: exactly one trigger grader is required")
-            else:
-                trigger_config = trigger_graders[0].get("config")
-                if not isinstance(trigger_config, dict):
-                    errors.append(f"{task_path.relative_to(ROOT)}: trigger grader config is required")
-                else:
-                    expected_mode = "positive" if should_trigger else "negative"
-                    if trigger_config.get("mode") != expected_mode:
-                        errors.append(
-                            f"{task_path.relative_to(ROOT)}: trigger mode must be {expected_mode!r}"
-                        )
-                    if trigger_config.get("skill_path") != expected_skill_path:
-                        errors.append(
-                            f"{task_path.relative_to(ROOT)}: trigger skill_path must be "
-                            f"{expected_skill_path!r}"
-                        )
+            for problem in routing_errors(graders, should_trigger, skill_name,
+                                          expected_skill_path, config if isinstance(config, dict) else {}):
+                errors.append(f"{task_path.relative_to(ROOT)}: {problem}")
 
             non_trigger = [
                 grader for grader in graders
-                if isinstance(grader, dict) and grader.get("type") != "trigger"
+                if isinstance(grader, dict) and grader.get("type") not in ROUTING_GRADERS
             ]
             behavior_graders += len(non_trigger)
             if should_trigger and not non_trigger:
                 errors.append(
                     f"{task_path.relative_to(ROOT)}: positive tasks need a behavioral grader "
-                    "in addition to trigger accuracy"
+                    "in addition to routing accuracy"
                 )
 
         if positives == 0:
