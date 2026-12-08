@@ -6,6 +6,7 @@ Subcommands (all stdlib only, so they run on a bare GitHub-hosted runner):
   select   decide which suites a run must evaluate (see docs/evals.md)
   summary  render per-suite AI Credits as Markdown for $GITHUB_STEP_SUMMARY
   guard    fail-closed cumulative AI-credit check across the suites a run has finished
+  evidence verify that a Waza exit code has actual, complete grader evidence
 
 The decision logic lives in pure functions (`pick_baseline`, `suite_inputs`,
 `select_suites`, `ai_credits`, `premium_requests`, `guard_budget`) so it is unit-tested
@@ -331,6 +332,87 @@ def _cmd_guard(args: argparse.Namespace) -> int:
     return 0
 
 
+def evidence_status(data: object, exit_code: int) -> tuple[str, str]:
+    """Classify a completed catalog run, without treating skipped or broken results as PASS.
+
+    The Waza 0.42.3 result contract is intentionally separate from cost reporting.
+    A valid negative control is RAN/FAIL, not ERROR. Only a consistent report
+    with real per-run grader verdicts is evidence of behavior.
+    """
+    if not isinstance(data, dict):
+        return "ERROR", "missing or invalid results.json"
+    if exit_code not in (0, 1):
+        return "ERROR", f"Waza exited with operational status {exit_code}"
+    summary, tasks, config = data.get("summary"), data.get("tasks"), data.get("config")
+    if not isinstance(summary, dict) or not isinstance(tasks, list) or not isinstance(config, dict):
+        return "ERROR", "missing summary, tasks or config"
+    if config.get("engine_type") != "copilot-sdk":
+        return "ERROR", "expected trusted copilot-sdk execution"
+    counts = [summary.get(key) for key in ("total_tests", "succeeded", "failed", "errors", "skipped")]
+    if any(type(n) is not int or n < 0 for n in counts):
+        return "ERROR", "invalid summary counts"
+    total, passed, failed, errors, skipped = counts
+    if errors:
+        return "ERROR", f"{errors} task(s) reported execution or grader errors"
+    if skipped:
+        return "SKIPPED", f"{skipped} task(s) skipped; no complete behavioral evidence"
+    trials = config.get("runs_per_test")
+    if type(trials) is not int or trials < 1:
+        return "ERROR", "missing or invalid trial count"
+    if not total or len(tasks) != total or passed + failed != total:
+        return "ERROR", "empty or inconsistent task counts"
+    statuses = {"passed": 0, "failed": 0}
+    seen = set()
+    for task in tasks:
+        if not isinstance(task, dict):
+            return "ERROR", "malformed task"
+        name, status, runs = task.get("test_id"), task.get("status"), task.get("runs")
+        if not isinstance(name, str) or not name or name in seen:
+            return "ERROR", "missing or duplicate task ID"
+        seen.add(name)
+        if status == "skipped":
+            return "SKIPPED", f"{name}: task skipped"
+        if status not in statuses:
+            return "ERROR", f"{name}: unexpected task status {status!r}"
+        statuses[status] += 1
+        if not isinstance(runs, list) or len(runs) != trials:
+            return "ERROR", f"{name}: missing or incomplete trial evidence"
+        for run in runs:
+            if not isinstance(run, dict):
+                return "ERROR", f"{name}: malformed trial"
+            if run.get("status") == "skipped":
+                return "SKIPPED", f"{name}: trial skipped"
+            if run.get("status") not in statuses or run.get("error_msg"):
+                return "ERROR", f"{name}: trial did not complete successfully"
+            verdicts = run.get("validations")
+            if not isinstance(verdicts, dict) or not verdicts:
+                return "ERROR", f"{name}: no executed grader verdicts"
+            for verdict in verdicts.values():
+                if not isinstance(verdict, dict) or type(verdict.get("passed")) is not bool:
+                    return "ERROR", f"{name}: malformed grader verdict"
+                if "judge returned no verdict" in str(verdict.get("feedback", "")).lower():
+                    return "ERROR", f"{name}: judge returned no verdict"
+            if run.get("status") == "passed" and any(not v["passed"] for v in verdicts.values()):
+                return "ERROR", f"{name}: passed trial contains a failed grader"
+            if run.get("status") == "failed" and all(v["passed"] for v in verdicts.values()):
+                return "ERROR", f"{name}: failed trial has no failed grader evidence"
+    if statuses != {"passed": passed, "failed": failed}:
+        return "ERROR", "task status counts disagree with summary"
+    if exit_code != int(failed > 0):
+        return "ERROR", "Waza exit code disagrees with grader evidence"
+    return ("RAN/FAIL" if failed else "RAN/PASS"), f"{passed} passed, {failed} failed"
+
+
+def _cmd_evidence(args: argparse.Namespace) -> int:
+    try:
+        data = json.loads(Path(args.report).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = None
+    status, reason = evidence_status(data, args.exit_code)
+    print(f"Evidence status: {status} ({reason})")
+    return 0 if status in ("RAN/PASS", "RAN/FAIL") else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -347,11 +429,16 @@ def main(argv: list[str] | None = None) -> int:
     guard = sub.add_parser("guard")
     guard.add_argument("results_root")
     guard.add_argument("--cap", type=float, required=True)
+    evidence = sub.add_parser("evidence")
+    evidence.add_argument("report")
+    evidence.add_argument("--exit-code", type=int, required=True)
     args = parser.parse_args(argv)
     if args.cmd == "select":
         return _cmd_select(args)
     if args.cmd == "guard":
         return _cmd_guard(args)
+    if args.cmd == "evidence":
+        return _cmd_evidence(args)
     sys.stdout.write(render_summary(Path(args.results_root), args.model))
     return 0
 
