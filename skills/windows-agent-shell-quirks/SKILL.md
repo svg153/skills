@@ -4,7 +4,7 @@ description: "Trigger: running gh, git, npm, or make commands in PowerShell on W
 license: "MIT"
 metadata:
   author: "svg153"
-  version: "1.0"
+  version: "1.1"
 ---
 
 # Windows Agent Shell Quirks
@@ -46,7 +46,8 @@ For short snippets prefer `python -c "..."` or `node -e "..."` with careful quot
 - Always disable pagers: `git --no-pager log`, or pipe to `Out-Host`/`cat`. Interactive pagers hang agent sessions.
 - `git ls-remote --exit-code` exits 2 when the ref is absent, 0 when present; treat exit 2 as "ref missing", not as a generic error.
 - `git worktree remove` fails while any process holds files in the worktree (editors, terminals, language servers). Close handles, then retry; `--force` plus `git worktree prune` is the last resort, never the first.
-- Line endings: set `core.autocrlf` awareness before mass edits; mixed CRLF/LF inflates diffs and breaks `git diff --check` expectations.
+- `git branch -D <b>` fails with "cannot delete branch used by worktree" while `<b>` is the checked-out branch of any worktree. Check out another branch first (`git checkout -q <other>`), then delete.
+- Line endings: set `core.autocrlf` awareness before mass edits; mixed CRLF/LF inflates diffs and breaks `git diff --check` expectations. If a file is CRLF in the working tree but LF in the index, normalize before committing: `[System.IO.File]::WriteAllText($path, (Get-Content $path -Raw), [System.Text.UTF8Encoding]::new($false))`.
 
 ## npm/make on Windows
 
