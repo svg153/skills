@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import xml.etree.ElementTree as ET
 import re
 import subprocess
 import sys
@@ -143,7 +145,13 @@ def select_suites(
 
 
 def _num(value) -> float | None:
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) and number >= 0 else None
 
 
 def ai_credits(results: object) -> float | None:
@@ -310,8 +318,11 @@ def _cmd_select(args: argparse.Namespace) -> int:
 
 def _cmd_guard(args: argparse.Namespace) -> int:
     cap = args.cap
-    if cap <= 0:
-        print("budget guard disabled (cap<=0)")
+    if not math.isfinite(cap) or cap < 0:
+        print("::error::invalid AI-credit cap", file=sys.stderr)
+        return 2
+    if cap == 0:
+        print("budget guard disabled (cap=0)")
         return 0
     total, problems = guard_budget(Path(args.results_root), cap)
     if problems:
@@ -333,7 +344,7 @@ def _cmd_guard(args: argparse.Namespace) -> int:
     return 0
 
 
-def evidence_status(data: object, exit_code: int) -> tuple[str, str]:
+def evidence_status(data: object, exit_code: int, contract: dict | None = None) -> tuple[str, str]:
     """Classify a completed catalog run, without treating skipped or broken results as PASS.
 
     The Waza 0.42.3 result contract is intentionally separate from cost reporting.
@@ -362,6 +373,8 @@ def evidence_status(data: object, exit_code: int) -> tuple[str, str]:
         return "ERROR", "missing or invalid trial count"
     if not total or len(tasks) != total or passed + failed != total:
         return "ERROR", "empty or inconsistent task counts"
+    if contract is not None and (trials != contract.get("trials") or not isinstance(contract.get("tasks"), dict)):
+        return "ERROR", "trial count disagrees with declared contract"
     statuses = {"passed": 0, "failed": 0}
     seen = set()
     for task in tasks:
@@ -388,6 +401,14 @@ def evidence_status(data: object, exit_code: int) -> tuple[str, str]:
             verdicts = run.get("validations")
             if not isinstance(verdicts, dict) or not verdicts:
                 return "ERROR", f"{name}: no executed grader verdicts"
+            if contract is not None:
+                declared = contract["tasks"].get(name)
+                if not isinstance(declared, dict):
+                    return "ERROR", f"{name}: undeclared task"
+                for grader, kind in declared.items():
+                    observed = verdicts.get(grader)
+                    if not isinstance(observed, dict) or observed.get("type") != kind:
+                        return "ERROR", f"{name}: missing or mismatched declared grader {grader}"
             for verdict in verdicts.values():
                 if not isinstance(verdict, dict) or type(verdict.get("passed")) is not bool:
                     return "ERROR", f"{name}: malformed grader verdict"
@@ -397,6 +418,8 @@ def evidence_status(data: object, exit_code: int) -> tuple[str, str]:
                 return "ERROR", f"{name}: passed trial contains a failed grader"
             if run.get("status") == "failed" and all(v["passed"] for v in verdicts.values()):
                 return "ERROR", f"{name}: failed trial has no failed grader evidence"
+    if contract is not None and seen != set(contract["tasks"]):
+        return "ERROR", "task IDs disagree with declared contract"
     if statuses != {"passed": passed, "failed": failed}:
         return "ERROR", "task status counts disagree with summary"
     if exit_code != int(failed > 0):
@@ -409,7 +432,25 @@ def _cmd_evidence(args: argparse.Namespace) -> int:
         data = json.loads(Path(args.report).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         data = None
-    status, reason = evidence_status(data, args.exit_code)
+    contract = None
+    if args.contract:
+        try:
+            contract = json.loads(Path(args.contract).read_text(encoding="utf-8"))
+            if not isinstance(contract, dict):
+                raise ValueError("invalid contract")
+        except (OSError, ValueError):
+            print("Evidence status: ERROR (missing or invalid declared contract)")
+            return 1
+    status, reason = evidence_status(data, args.exit_code, contract)
+    if status in ("RAN/PASS", "RAN/FAIL") and args.junit:
+        try:
+            root = ET.parse(args.junit).getroot()
+            summary = data["summary"]
+            if root.tag != "testsuites" or any(int(root.attrib[key]) != summary[field] for key, field in
+                (("tests", "total_tests"), ("failures", "failed"), ("errors", "errors"))):
+                raise ValueError("JUnit counts disagree")
+        except (OSError, ET.ParseError, KeyError, ValueError):
+            status, reason = "ERROR", "missing, malformed or inconsistent JUnit report"
     print(f"Evidence status: {status} ({reason})")
     return 0 if status in ("RAN/PASS", "RAN/FAIL") else 1
 
@@ -436,6 +477,8 @@ def main(argv: list[str] | None = None) -> int:
     evidence = sub.add_parser("evidence")
     evidence.add_argument("report")
     evidence.add_argument("--exit-code", type=int, required=True)
+    evidence.add_argument("--contract")
+    evidence.add_argument("--junit")
     args = parser.parse_args(argv)
     if args.cmd == "select":
         return _cmd_select(args)
