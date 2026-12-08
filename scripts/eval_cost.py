@@ -427,6 +427,38 @@ def evidence_status(data: object, exit_code: int, contract: dict | None = None) 
     return ("RAN/FAIL" if failed else "RAN/PASS"), f"{passed} passed, {failed} failed"
 
 
+def calibration_result(data: dict) -> tuple[bool, str]:
+    """Accept only the known control pair, with explicit independent judge verdicts."""
+    tasks = {task["test_id"]: task for task in data["tasks"]}
+    expected = {"waza-calibration-known-good": True,
+                "waza-calibration-deliberate-failure": False}
+    if set(tasks) != set(expected) or data["config"]["runs_per_test"] != 1:
+        return False, "wrong control pair or trial count"
+    for task_id, should_pass in expected.items():
+        task = tasks[task_id]
+        run = task["runs"][0]
+        if task["status"] != ("passed" if should_pass else "failed"):
+            return False, f"{task_id}: unexpected task status"
+        if str(run.get("final_output", "")).strip() != "WAZA_CALIBRATION_42":
+            return False, f"{task_id}: actor output did not match the control"
+        verdicts = run["validations"]
+        text = verdicts.get("actor_output_control", {})
+        judge = verdicts.get("independent_judge", {})
+        if text.get("passed") is not True or judge.get("passed") is not should_pass:
+            return False, f"{task_id}: unexpected control verdict"
+        details = judge.get("details", {})
+        if not isinstance(details, dict):
+            return False, f"{task_id}: missing judge details"
+        prompt = details.get("prompt", "")
+        if not isinstance(prompt, str) or not all(mark in prompt for mark in
+                ("## Task input", "## Candidate output", "WAZA_CALIBRATION_42")):
+            return False, f"{task_id}: missing candidate evidence in judge prompt"
+        verdict = details.get("passes" if should_pass else "failures")
+        if not verdict:
+            return False, f"{task_id}: no explicit judge verdict recorded"
+    return True, "known-good passed and deliberate failure failed for the expected reason"
+
+
 def _cmd_evidence(args: argparse.Namespace) -> int:
     try:
         data = json.loads(Path(args.report).read_text(encoding="utf-8"))
@@ -452,6 +484,13 @@ def _cmd_evidence(args: argparse.Namespace) -> int:
         except (OSError, ET.ParseError, KeyError, ValueError):
             status, reason = "ERROR", "missing, malformed or inconsistent JUnit report"
     print(f"Evidence status: {status} ({reason})")
+    if args.calibration:
+        if status != "RAN/FAIL":
+            print("Calibration: ERROR (expected a completed deliberate failure)")
+            return 1
+        ok, why = calibration_result(data)
+        print(f"Calibration: {'PASS' if ok else 'FAIL'} ({why})")
+        return 0 if ok else 1
     return 0 if status in ("RAN/PASS", "RAN/FAIL") else 1
 
 
@@ -479,6 +518,7 @@ def main(argv: list[str] | None = None) -> int:
     evidence.add_argument("--exit-code", type=int, required=True)
     evidence.add_argument("--contract")
     evidence.add_argument("--junit")
+    evidence.add_argument("--calibration", action="store_true")
     args = parser.parse_args(argv)
     if args.cmd == "select":
         return _cmd_select(args)

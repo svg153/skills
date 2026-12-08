@@ -191,6 +191,10 @@ Do not infer behavioral evidence from the workflow name alone:
 - a successful manual trusted run implies the workflow found a supported credential and reached model-backed execution, but the retained Waza results remain the actual task-level evidence;
 - a failed manual run with no credential is an evidence-integrity guard, not a skill regression.
 
+### Repeatable evaluator calibration
+
+Set `calibration_only: true` on the trusted workflow, leave `suite` empty and `force_all` false, and use an explicit inexpensive actor/judge and a small credit budget (e.g. 10). The two controls live under `tests/fixtures/eval-calibration/`, outside the catalog. A correctly failing negative control returns Waza exit 1; the wrapper returns green only when both actor text checks pass, the known-good judge passes, the deliberate-failure judge fails with explicit evidence, and JSON/JUnit and the budget guard agree. No catalog baseline marker is written. Original live evidence: [run 48185643933](https://github.com/svg153/skills/actions/runs/48185643933).
+
 ## Local execution
 
 Root catalog skill:

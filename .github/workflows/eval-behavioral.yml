@@ -41,6 +41,11 @@ on:
           - claude-opus-5.5
           - claude-haiku-4.5
           - claude-sonnet-4.6
+      calibration_only:
+        description: 'Run the pinned positive/negative evaluator controls, not catalog suites.'
+        required: false
+        default: false
+        type: boolean
       inventory_only:
         description: 'Only list available SDK model IDs (no model task execution).'
         required: false
@@ -133,6 +138,10 @@ jobs:
           bash scripts/install-waza-ci.sh "$RUNNER_TEMP/waza"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
+      - name: Reject conflicting diagnostic modes
+        if: inputs.inventory_only == true && (inputs.calibration_only == true || inputs.force_all == true || inputs.suite != '')
+        run: exit 2
+
       - name: Discover available Copilot model IDs (no inference)
         if: steps.credentials.outputs.available == 'true' && inputs.inventory_only == true
         shell: bash
@@ -159,6 +168,7 @@ jobs:
           FORCE_ALL: ${{ inputs.force_all }}
           MODEL_INPUT: ${{ inputs.model }}
           JUDGE_INPUT: ${{ inputs.judge_model }}
+          CALIBRATION_ONLY: ${{ inputs.calibration_only }}
         run: |
           set -euo pipefail
           artifacts="$RUNNER_TEMP/baseline-artifacts.json"
@@ -167,14 +177,19 @@ jobs:
             gh api "repos/$REPO/actions/artifacts?name=waza-eval-baseline&per_page=30" > "$artifacts" \
               || { echo '::warning::could not list baseline artifacts; treating as no baseline'; echo '{}' > "$artifacts"; }
           fi
-          python3 scripts/eval_cost.py select \
-            --event "$GITHUB_EVENT_NAME" --suite "${SUITE_INPUT:-}" --force-all "${FORCE_ALL:-false}" \
-            --default-branch "$DEFAULT_BRANCH" --artifacts-json "$artifacts" > "$RUNNER_TEMP/selection.txt"
+          if [[ "${CALIBRATION_ONLY:-false}" == true ]]; then
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -z "${SUITE_INPUT:-}" && "${FORCE_ALL:-false}" != true ]] || exit 2
+            printf 'run=true\nsuites=\nbaseline=\nreason=manual evaluator calibration\n' > "$RUNNER_TEMP/selection.txt"
+          else
+            python3 scripts/eval_cost.py select \
+              --event "$GITHUB_EVENT_NAME" --suite "${SUITE_INPUT:-}" --force-all "${FORCE_ALL:-false}" \
+              --default-branch "$DEFAULT_BRANCH" --artifacts-json "$artifacts" > "$RUNNER_TEMP/selection.txt"
+          fi
           cat "$RUNNER_TEMP/selection.txt" >> "$GITHUB_OUTPUT"
           # A baseline marker certifies every suite, so only runs that covered every
           # suite on the default branch with each suite's own model may write one.
           marker=false
-          if [[ "$REF_NAME" == "$DEFAULT_BRANCH" ]] && grep -q '^run=true$' "$RUNNER_TEMP/selection.txt"; then
+          if [[ "${CALIBRATION_ONLY:-false}" != true && "$REF_NAME" == "$DEFAULT_BRANCH" ]] && grep -q '^run=true$' "$RUNNER_TEMP/selection.txt"; then
             if [[ "$GITHUB_EVENT_NAME" == schedule ]] || { [[ -z "${SUITE_INPUT:-}" || "${FORCE_ALL:-}" == true ]] && [[ "${MODEL_INPUT:-default}" == default ]] && [[ "${JUDGE_INPUT:-default}" == default ]]; }; then
               marker=true
             fi
@@ -204,6 +219,7 @@ jobs:
           SUITES: ${{ steps.select.outputs.suites }}
           WAZA_MODEL: ${{ inputs.model }}
           WAZA_JUDGE_MODEL: ${{ inputs.judge_model }}
+          WAZA_CALIBRATION_ONLY: ${{ inputs.calibration_only }}
           WAZA_MAX_CREDITS: ${{ inputs.max_credits || '50' }}
         run: |
           set -uo pipefail
