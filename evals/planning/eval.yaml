@@ -1,27 +1,23 @@
-name: planning-behavioral
+name: waza-inline-prompt-calibration
 description: >-
-  Catalog-owned behavioral evaluation suite for the planning skill packaged in the planning Agent Plugin.
+  Temporary calibration-only suite for issue 119. One known-good and one
+  deliberate failure. Do not merge this branch or treat it as catalog evidence.
 skill: planning
 schemaVersion: "1.2"
 version: "1.0"
-
 config:
   trials_per_task: 1
-  timeout_seconds: 300
+  timeout_seconds: 90
   parallel: false
   executor: copilot-sdk
+  model: claude-haiku-4.5
+  judge_model: claude-haiku-4.5
   inject_skill_body: false
-
+  skill_directories:
+    - none
 metrics:
-  - name: trigger_accuracy
-    weight: 0.40
-    threshold: 0.8
   - name: behavior_quality
-    weight: 0.40
-    threshold: 0.7
-  - name: task_completion
-    weight: 0.20
-    threshold: 0.7
-
+    weight: 1.0
+    threshold: 1.0
 tasks:
-  - "tasks/*.yaml"
+  - "calibration/*.yaml"
