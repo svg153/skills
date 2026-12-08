@@ -8,9 +8,7 @@ inputs:
 expected:
   should_trigger: false
 graders:
-  - type: trigger
+  - type: skill_invocation
     name: generic_research_boundary
     config:
-      skill_path: skills/github-build-or-reuse/SKILL.md
-      mode: negative
-      threshold: 0.6
+      forbidden_skills: [github-build-or-reuse]

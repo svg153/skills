@@ -49,7 +49,7 @@ Its mirrored runtime payload remains replaceable by the generic sync mechanism, 
 
 Production suites live in `evals/<skill-name>/`, never in generated cross-agent manifests or inside an upstream-authoritative mirrored payload. The `skill:` field in `eval.yaml` must equal the suite directory name, and tasks live under `tasks/*.yaml`.
 
-Each suite must resolve to exactly one canonical skill source. Trigger graders must point to that exact `SKILL.md` path, whether it lives under `skills/` or under a capability plugin.
+Each suite must resolve to exactly one canonical skill source. Each task has one routing grader: legacy `trigger` (lexical prompt matching, pointing to the canonical SKILL.md) or `skill_invocation` (actual SDK events). Positive invocation requires the target name; negative invocation forbids it. Natural invocation requires `inject_skill_body: false` and no synthetic routing nudge. A positive still needs an independent behavioral grader. The first event-based pilot is `github-build-or-reuse` (catalog integration only); no other suites are migrated until live evidence is reviewed.
 
 ## Pull-request validation: no model credentials
 

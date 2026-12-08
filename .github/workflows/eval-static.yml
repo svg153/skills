@@ -14,6 +14,7 @@ on:
       - 'scripts/eval_contract.py'
       - 'tests/test_eval_contract.py'
       - 'tests/test_eval_runner.py'
+      - 'tests/test_eval_routing.py'
       - 'tests/fixtures/eval-calibration/**'
       - 'config/eval-models.json'
       - 'scripts/run-behavioral-suites.sh'
@@ -35,6 +36,7 @@ on:
       - 'scripts/eval_contract.py'
       - 'tests/test_eval_contract.py'
       - 'tests/test_eval_runner.py'
+      - 'tests/test_eval_routing.py'
       - 'tests/fixtures/eval-calibration/**'
       - 'config/eval-models.json'
       - 'scripts/run-behavioral-suites.sh'
@@ -67,6 +69,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_eval_cost.py' -v
           python -m unittest discover -s tests -p 'test_eval_contract.py' -v
           python -m unittest discover -s tests -p 'test_eval_runner.py' -v
+          python -m unittest discover -s tests -p 'test_eval_routing.py' -v
 
       - name: Validate catalog behavioral eval contract
         run: python scripts/validate-evals.py
