@@ -160,6 +160,11 @@ if ! waza models --json > "$inventory"; then
   echo "::error::could not discover models for current credential" >&2
   exit 2
 fi
+if [[ ${#matrix[@]} -gt 0 ]]; then
+  requested_matrix=("${matrix[@]}")
+  [[ -z "$judge_override" ]] || requested_matrix+=("$judge_override")
+  python3 "$root/scripts/eval_cost.py" available "$inventory" "${requested_matrix[@]}" || exit 2
+fi
 status=0
 for index in "${!job_specs[@]}"; do
   spec="${job_specs[$index]}"
