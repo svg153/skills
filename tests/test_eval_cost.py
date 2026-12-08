@@ -279,6 +279,26 @@ class EvidenceStatusTests(unittest.TestCase):
         data["summary"].update(total_tests=2, succeeded=2)
         self.assertEqual(ec.evidence_status(data, 0)[0], "ERROR")
 
+    def test_calibration_pair_requires_both_real_verdicts(self):
+        data = self.report()
+        data["summary"].update(total_tests=2, succeeded=1, failed=1)
+        tasks = []
+        for label, good in (("known-good", True), ("deliberate-failure", False)):
+            status = "passed" if good else "failed"
+            tasks.append({
+                "test_id": "waza-calibration-" + label, "status": status, "runs": [{
+                    "status": status, "final_output": "WAZA_CALIBRATION_42",
+                    "validations": {
+                        "actor_output_control": {"type": "text", "passed": True},
+                        "independent_judge": {"type": "prompt", "passed": good, "details": {
+                            "prompt": "## Task input\\nReply 42\\n## Candidate output\\nWAZA_CALIBRATION_42",
+                            "passes": "yes" if good else "", "failures": "" if good else "no"}}}}]})
+        data["tasks"] = tasks
+        self.assertEqual(ec.evidence_status(data, 1)[0], "RAN/FAIL")
+        self.assertTrue(ec.calibration_result(data)[0])
+        tasks[1]["runs"][0]["validations"]["independent_judge"]["details"]["failures"] = ""
+        self.assertFalse(ec.calibration_result(data)[0])
+
     def test_declared_grader_and_task_coverage(self):
         data = self.report()
         data["tasks"][0]["runs"][0]["validations"]["judge"]["type"] = "prompt"

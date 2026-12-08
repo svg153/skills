@@ -25,6 +25,11 @@ results_rel=""
 [[ "$results_root" == "$root"/* ]] && results_rel="${results_root#"$root"/}"
 
 suite_filter="${2:-}"
+calibration_only="${WAZA_CALIBRATION_ONLY:-false}"
+if [[ "$calibration_only" == true && -n "$suite_filter" ]]; then
+  echo "::error::calibration does not accept a catalog suite" >&2
+  exit 2
+fi
 # Comma-separated list of suites (validated one by one); empty means every suite.
 suite_list=()
 if [[ -n "$suite_filter" ]]; then
@@ -79,6 +84,9 @@ if [[ ${#suite_list[@]} -gt 0 ]]; then
     suites+=("$want")
   done
 fi
+if [[ "$calibration_only" == true ]]; then
+  suites=("$root/tests/fixtures/eval-calibration/eval.yaml")
+fi
 if [[ ${#suites[@]} -eq 0 ]]; then
   echo "::error::no evals/*/eval.yaml suites found under $root" >&2
   exit 2
@@ -123,6 +131,7 @@ fi
 status=0
 for spec in "${suites[@]}"; do
   skill="$(basename "$(dirname "$spec")")"
+  spec_rel="${spec#"$root"/}"
   out="$results_root/$skill"
   snap="$snap_base/$skill"
   if [[ -e "$out/results.json" || -e "$out/junit.xml" ]]; then
@@ -138,8 +147,8 @@ for spec in "${suites[@]}"; do
     echo "::error::could not create isolated copy for suite ${skill}" >&2
     exit 1
   fi
-  if [[ ! -f "$snap/evals/$skill/eval.yaml" ]]; then
-    echo "::error::isolated copy for suite ${skill} is missing evals/$skill/eval.yaml" >&2
+  if [[ ! -f "$snap/$spec_rel" ]]; then
+    echo "::error::isolated copy for suite ${skill} is missing $spec_rel" >&2
     exit 1
   fi
 
@@ -160,11 +169,11 @@ for spec in "${suites[@]}"; do
     fi
   fi
   suite_exit=0
-  (cd "$snap" && waza run "evals/$skill/eval.yaml" "${suite_args[@]}" \
+  (cd "$snap" && waza run "$spec_rel" "${suite_args[@]}" \
       --output "$out/results.json" \
       --reporter "junit:$out/junit.xml" \
       --transcript-dir "$out/transcripts") || suite_exit=$?
-  if [[ "$suite_exit" -ne 0 ]]; then
+  if [[ "$suite_exit" -ne 0 && "$calibration_only" != true ]]; then
     status=1
   fi
   restore_permissions
@@ -177,7 +186,9 @@ for spec in "${suites[@]}"; do
   fi
   # Verify every attempted suite, even when the optional budget guard is disabled.
   # Missing reports must not disappear from the glob used for cost accounting.
-  if ! python3 "$root/scripts/eval_cost.py" evidence "$out/results.json" --exit-code "$suite_exit" --contract "$contract" --junit "$out/junit.xml"; then
+  evidence_args=()
+  [[ "$calibration_only" == true ]] && evidence_args+=(--calibration)
+  if ! python3 "$root/scripts/eval_cost.py" evidence "$out/results.json" --exit-code "$suite_exit" --contract "$contract" --junit "$out/junit.xml" "${evidence_args[@]}"; then
     echo "::error::suite ${skill} has incomplete or invalid behavioral evidence; aborting before further spend." >&2
     exit 1
   fi
