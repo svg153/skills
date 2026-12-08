@@ -173,7 +173,7 @@ class RunnerControls(unittest.TestCase):
             self.assertEqual(data["config"]["runs_per_test"], 2)
 
     def test_unavailable_matrix_model_aborts_before_inference(self):
-        p, calls = self.run_wrapper("pass", matrix="claude-sonnet-5.5,claude-haiku-5.5", suite="alpha")
+        p, calls = self.run_wrapper("pass", matrix="claude-haiku-5.5,claude-sonnet-5.5", suite="alpha")
         self.assertNotEqual(p.returncode, 0)
         self.assertEqual(calls, [])
 
