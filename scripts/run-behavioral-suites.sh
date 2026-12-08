@@ -42,17 +42,33 @@ if [[ -n "$suite_filter" ]]; then
   done
 fi
 
-# Actor and optional judge overrides share the Python model registry.
-model_args=()
+# Actor/judge and optional bounded model matrix share the registry.
 model_override="${WAZA_MODEL:-}"
 judge_override="${WAZA_JUDGE_MODEL:-}"
-if [[ -n "$model_override" && "$model_override" != "default" ]]; then
-  python3 "$root/scripts/eval_cost.py" model "$model_override" || exit 2
-  model_args=(--model "$model_override")
+model_matrix="${WAZA_MODELS:-}"
+trial_override="${WAZA_TRIALS:-0}"
+[[ "$model_override" == default ]] && model_override=""
+[[ "$judge_override" == default ]] && judge_override=""
+[[ "$trial_override" =~ ^[0-3]$ ]] || { echo "::error::trials must be 0..3" >&2; exit 2; }
+if [[ "$calibration_only" == true && "$trial_override" -gt 1 ]]; then
+  echo "::error::calibration requires exactly one trial" >&2; exit 2
 fi
-if [[ -n "$judge_override" && "$judge_override" != "default" ]]; then
-  python3 "$root/scripts/eval_cost.py" model "$judge_override" || exit 2
-  model_args+=(--judge-model "$judge_override")
+for model in "$model_override" "$judge_override"; do
+  [[ -z "$model" ]] || python3 "$root/scripts/eval_cost.py" model "$model" || exit 2
+done
+matrix=()
+if [[ -n "$model_matrix" ]]; then
+  if [[ "$calibration_only" == true || ! "$suite_filter" =~ ^[a-z0-9-]+$ || -n "$model_override" || "$model_matrix" == *, || "$model_matrix" == ,* || "$model_matrix" == *,,* ]]; then
+    echo "::error::matrix requires one named suite, no calibration and model=default" >&2; exit 2
+  fi
+  IFS=',' read -r -a matrix <<< "$model_matrix"
+  [[ ${#matrix[@]} -ge 2 && ${#matrix[@]} -le 4 ]] || { echo "::error::select 2..4 models" >&2; exit 2; }
+  declare -A seen_models=()
+  for model in "${matrix[@]}"; do
+    python3 "$root/scripts/eval_cost.py" model "$model" || exit 2
+    [[ -z "${seen_models[$model]:-}" ]] || { echo "::error::duplicate matrix model" >&2; exit 2; }
+    seen_models[$model]=1
+  done
 fi
 default_actor="$(python3 "$root/scripts/eval_cost.py" model --default-actor)" || exit 2
 
@@ -91,8 +107,18 @@ if [[ ${#suites[@]} -eq 0 ]]; then
   echo "::error::no evals/*/eval.yaml suites found under $root" >&2
   exit 2
 fi
+job_specs=()
+job_models=()
 for spec in "${suites[@]}"; do
-  mkdir -p "$results_root/$(basename "$(dirname "$spec")")/transcripts"
+  if [[ ${#matrix[@]} -gt 0 ]]; then
+    for model in "${matrix[@]}"; do
+      job_specs+=("$spec"); job_models+=("$model")
+      mkdir -p "$results_root/$(basename "$(dirname "$spec")")--$model/transcripts"
+    done
+  else
+    job_specs+=("$spec"); job_models+=("$model_override")
+    mkdir -p "$results_root/$(basename "$(dirname "$spec")")/transcripts"
+  fi
 done
 
 snap_base="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/waza-suites.XXXXXX")"
@@ -128,12 +154,22 @@ if [[ "$(printf '%s\n' "$baseline" | sed -n '3,$p')" != "" ]]; then
   exit 2
 fi
 
+# SDK discovery is a list call, not inference. Refuse unavailable candidates before paid execution.
+inventory="$snap_base/models.json"
+if ! waza models --json > "$inventory"; then
+  echo "::error::could not discover models for current credential" >&2
+  exit 2
+fi
 status=0
-for spec in "${suites[@]}"; do
+for index in "${!job_specs[@]}"; do
+  spec="${job_specs[$index]}"
+  actor_override="${job_models[$index]}"
   skill="$(basename "$(dirname "$spec")")"
   spec_rel="${spec#"$root"/}"
-  out="$results_root/$skill"
-  snap="$snap_base/$skill"
+  cell="$skill"
+  [[ ${#matrix[@]} -gt 0 ]] && cell="$skill--$actor_override"
+  out="$results_root/$cell"
+  snap="$snap_base/$cell"
   if [[ -e "$out/results.json" || -e "$out/junit.xml" ]]; then
     echo "::error::suite ${skill} has stale evidence; use a fresh results directory" >&2
     exit 2
@@ -152,22 +188,21 @@ for spec in "${suites[@]}"; do
     exit 1
   fi
 
-  contract="$snap_base/$skill-contract.json"
-  if ! python3 "$root/scripts/eval_contract.py" "$spec" > "$contract"; then
+  contract="$snap_base/$cell-contract.json"
+  if ! python3 "$root/scripts/eval_contract.py" "$spec" --actor "$actor_override" --judge "$judge_override" --fallback "$default_actor" --trials "$trial_override" > "$contract"; then
     echo "::error::suite ${skill} has an invalid declared evidence contract" >&2
     exit 2
   fi
+  # Resolve the effective explicit actor/judge from the parsed YAML contract.
+  actor="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["model"])' "$contract")" || exit 2
+  judge="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["judge_model"])' "$contract")" || exit 2
+  mapfile -t grader_models < <(python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["grader_models"]))' "$contract")
+  requested=("$actor" "$judge")
+  for model in "${grader_models[@]}"; do [[ -z "$model" ]] || requested+=("$model"); done
+  python3 "$root/scripts/eval_cost.py" available "$inventory" "${requested[@]}" || exit 2
+  suite_args=(--model "$actor" --judge-model "$judge")
+  [[ "$trial_override" -gt 0 ]] && suite_args+=(--trials "$trial_override")
   protect_checkout
-  # Relative spec path inside the copy keeps skill and task paths resolved exactly
-  # as they were; every output path is absolute.
-  suite_args=("${model_args[@]}")
-  # Catalog config.model is a simple scalar. With no override or configured model,
-  # choose a pinned, calibrated fallback rather than Waza auto routing.
-  if [[ -z "$model_override" || "$model_override" == "default" ]]; then
-    if ! grep -Eq '^  model:[[:space:]]*[^[:space:]#]+' "$spec"; then
-      suite_args+=(--model "$default_actor")
-    fi
-  fi
   suite_exit=0
   (cd "$snap" && waza run "$spec_rel" "${suite_args[@]}" \
       --output "$out/results.json" \
@@ -197,7 +232,9 @@ for spec in "${suites[@]}"; do
   # overshoot the cap by at most one suite. It fails closed: unreported or unparsable
   # credits abort the run instead of letting untracked spend continue.
   if [[ -n "$max_credits" ]]; then
-    if ! python3 "$root/scripts/eval_cost.py" guard "$results_root" --cap "$max_credits"; then
+    budget_args=()
+    [[ "$index" -lt $(("${#job_specs[@]}" - 1)) ]] && budget_args+=(--require-headroom)
+    if ! python3 "$root/scripts/eval_cost.py" guard "$results_root" --cap "$max_credits" "${budget_args[@]}"; then
       echo "::error::AI-credit budget guard aborted the run (fail-closed)." >&2
       exit 1
     fi

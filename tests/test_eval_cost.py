@@ -126,6 +126,11 @@ class UsageTests(unittest.TestCase):
         for value in (float("nan"), float("inf"), -1):
             self.assertIsNone(ec.ai_credits({"summary": {"usage": {"ai_credits": value}}}))
 
+    def test_model_inventory_rejects_disabled_or_unknown(self):
+        self.assertEqual(ec.available_models([{"id": "claude-haiku-5.5"}, {"id": "blocked", "policy": {"state": "disabled"}}]), {"claude-haiku-5.5"})
+        with self.assertRaises(ValueError):
+            ec.available_models({})
+
     def test_ai_credits_zero_is_a_real_value(self):
         self.assertEqual(ec.ai_credits({"summary": {"usage": {"ai_credits": 0}}}), 0.0)
 
@@ -343,8 +348,8 @@ class EvidenceStatusTests(unittest.TestCase):
 class ConsistencyTests(unittest.TestCase):
     def test_allowlist_matches_script_workflow_and_suites(self):
         script = (ROOT / "scripts/run-behavioral-suites.sh").read_text(encoding="utf-8")
-        self.assertIn('eval_cost.py" model "$model_override"', script)
-        self.assertIn('eval_cost.py" model "$judge_override"', script)
+        self.assertIn('eval_cost.py" model "$model"', script)
+        self.assertIn('eval_cost.py" available "$inventory"', script)
         self.assertIn(ec.DEFAULT_ACTOR, ec.ALLOWED_MODELS)
         self.assertEqual(len(set(ec.ALLOWED_MODELS)), len(ec.ALLOWED_MODELS))
         workflow = (ROOT / ".github/workflows/eval-behavioral.yml").read_text(encoding="utf-8")

@@ -9,6 +9,18 @@
   "default_actor": "claude-haiku-4.5",
   "models": [
     {
+      "id": "mai-code-2-flash",
+      "family": "microsoft",
+      "tier": "small",
+      "profile": "ultra_low_cost",
+      "lifecycle": "current",
+      "dispatch": true,
+      "qualification": "candidate_runtime_inventory_required",
+      "id_evidence": "https://pi.dev/models/github-copilot/mai-code-2-flash",
+      "availability": "https://github.blog/changelog/2026-11-17-mai-code-2-and-mai-code-2-flash-in-github-copilot/",
+      "promotion_ends": "2027-05-17"
+    },
+    {
       "id": "claude-haiku-5.5",
       "family": "anthropic",
       "tier": "small",
@@ -73,14 +85,5 @@
       "qualification": "legacy_id_account_unverified"
     }
   ],
-  "candidates": [
-    {
-      "name": "MAI Code 2 Flash",
-      "family": "microsoft",
-      "tier": "small",
-      "profile": "ultra_low_cost",
-      "qualification": "verify_exact_sdk_id_and_account",
-      "promotion_ends": "2027-05-17"
-    }
-  ]
+  "candidates": []
 }
