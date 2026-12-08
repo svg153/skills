@@ -1,0 +1,16 @@
+name: copilot-review-recovery
+origin: https://github.com/svg153/skills
+origin_path: skills/copilot-review-recovery
+category: github
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: local
+  authoritative: local
+tags:
+- agent-skills
+- github
+- code-review
+- copilot
+- gh-cli

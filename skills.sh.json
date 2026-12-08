@@ -16,7 +16,9 @@
         "issue-creation",
         "enterprise-agentic-delivery",
         "personal-agentic-delivery",
-        "open-source-repo-bootstrap"
+        "open-source-repo-bootstrap",
+        "ci-capacity-fallback",
+        "copilot-review-recovery"
       ]
     },
     {
@@ -55,7 +57,9 @@
         "judgment-day",
         "mcp-skills-provider",
         "better-ui",
-        "software-factory-ops"
+        "software-factory-ops",
+        "windows-agent-shell-quirks",
+        "session-handoff-prompt"
       ]
     },
     {

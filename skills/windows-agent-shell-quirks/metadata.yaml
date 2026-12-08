@@ -1,0 +1,16 @@
+name: windows-agent-shell-quirks
+origin: https://github.com/svg153/skills
+origin_path: skills/windows-agent-shell-quirks
+category: software-development
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: local
+  authoritative: local
+tags:
+- agent-skills
+- windows
+- powershell
+- gh-cli
+- git

@@ -16,11 +16,13 @@
     "better-ui",
     "branch-pr",
     "chained-pr",
+    "ci-capacity-fallback",
     "claude-code",
     "codex",
     "cognitive-doc-design",
     "comment-writer",
     "community-pr-audit",
+    "copilot-review-recovery",
     "cost-optimizer",
     "cross-agent",
     "cursor",
@@ -54,6 +56,7 @@
     "sdd-spec",
     "sdd-tasks",
     "sdd-verify",
+    "session-handoff-prompt",
     "skill-creator",
     "skill-improver",
     "skill-publish",
@@ -67,6 +70,7 @@
     "startup-positioning",
     "svg153-writing-style",
     "wayback-evidence-capture",
+    "windows-agent-shell-quirks",
     "work-unit-commits"
   ]
 }

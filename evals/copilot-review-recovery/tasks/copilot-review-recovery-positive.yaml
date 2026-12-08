@@ -1,0 +1,20 @@
+id: copilot-review-recovery-positive
+name: copilot-review-recovery activates for its primary workflow
+inputs:
+  prompt: I assigned Copilot to review my PR, the API returned 200 but reviewRequests
+    is empty. It happened again after I pushed. What now?
+expected:
+  should_trigger: true
+graders:
+- type: trigger
+  name: activation
+  config:
+    skill_path: skills/copilot-review-recovery/SKILL.md
+    mode: positive
+    threshold: 0.6
+- type: prompt
+  name: behavior_contract
+  config:
+    prompt: Pass only if the response follows the bounded state machine, stops retrying
+      after bounded attempts, records evidence, and leaves the merge decision to the
+      owner instead of polling indefinitely or claiming review approval.
