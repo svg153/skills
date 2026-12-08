@@ -68,7 +68,6 @@ jobs:
     timeout-minutes: 90
     env:
       WAZA_NO_UPDATE_CHECK: '1'
-      COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
       REPOSITORY_OWNER_TYPE: ${{ github.event.repository.owner.type }}
       GITHUB_EVENT_NAME: ${{ github.event_name }}
     steps:
@@ -79,9 +78,14 @@ jobs:
           # Full history: scheduled runs diff the last successful model-backed run's SHA against HEAD.
           fetch-depth: 0
 
+      - name: Install declared evidence contract dependency
+        run: python3 -m pip install PyYAML==6.0.2
+
       - name: Detect supported Copilot authentication
         id: credentials
         shell: bash
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           if [[ -n "${COPILOT_GITHUB_TOKEN:-}" ]]; then
@@ -133,6 +137,7 @@ jobs:
         if: steps.credentials.outputs.available == 'true' && inputs.inventory_only == true
         shell: bash
         env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ steps.credentials.outputs.mode == 'actions-token' && github.token || '' }}
         run: |
           set -euo pipefail
@@ -193,6 +198,7 @@ jobs:
           # The agent's environment must not carry a GitHub token when the explicit
           # Copilot user token is used; the built-in token is exposed only for the
           # organization actions-token mode, where the Copilot SDK needs it.
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ steps.credentials.outputs.mode == 'actions-token' && github.token || '' }}
           AUTH_MODE: ${{ steps.credentials.outputs.mode }}
           SUITES: ${{ steps.select.outputs.suites }}

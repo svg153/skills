@@ -143,6 +143,11 @@ for spec in "${suites[@]}"; do
     exit 1
   fi
 
+  contract="$snap_base/$skill-contract.json"
+  if ! python3 "$root/scripts/eval_contract.py" "$spec" > "$contract"; then
+    echo "::error::suite ${skill} has an invalid declared evidence contract" >&2
+    exit 2
+  fi
   protect_checkout
   # Relative spec path inside the copy keeps skill and task paths resolved exactly
   # as they were; every output path is absolute.
@@ -172,7 +177,7 @@ for spec in "${suites[@]}"; do
   fi
   # Verify every attempted suite, even when the optional budget guard is disabled.
   # Missing reports must not disappear from the glob used for cost accounting.
-  if ! python3 "$root/scripts/eval_cost.py" evidence "$out/results.json" --exit-code "$suite_exit"; then
+  if ! python3 "$root/scripts/eval_cost.py" evidence "$out/results.json" --exit-code "$suite_exit" --contract "$contract" --junit "$out/junit.xml"; then
     echo "::error::suite ${skill} has incomplete or invalid behavioral evidence; aborting before further spend." >&2
     exit 1
   fi

@@ -122,6 +122,10 @@ class UsageTests(unittest.TestCase):
     def test_ai_credits_summary(self):
         self.assertEqual(ec.ai_credits({"summary": {"usage": {"ai_credits": 1.25}}}), 1.25)
 
+    def test_invalid_credit_values_are_rejected(self):
+        for value in (float("nan"), float("inf"), -1):
+            self.assertIsNone(ec.ai_credits({"summary": {"usage": {"ai_credits": value}}}))
+
     def test_ai_credits_zero_is_a_real_value(self):
         self.assertEqual(ec.ai_credits({"summary": {"usage": {"ai_credits": 0}}}), 0.0)
 
@@ -274,6 +278,34 @@ class EvidenceStatusTests(unittest.TestCase):
         data = self.report()
         data["summary"].update(total_tests=2, succeeded=2)
         self.assertEqual(ec.evidence_status(data, 0)[0], "ERROR")
+
+    def test_declared_grader_and_task_coverage(self):
+        data = self.report()
+        data["tasks"][0]["runs"][0]["validations"]["judge"]["type"] = "prompt"
+        contract = {"trials": 1, "tasks": {"control": {"judge": "prompt"}}}
+        self.assertEqual(ec.evidence_status(data, 0, contract)[0], "RAN/PASS")
+        contract["tasks"]["control"]["second"] = "text"
+        self.assertEqual(ec.evidence_status(data, 0, contract)[0], "ERROR")
+        del contract["tasks"]["control"]["second"]
+        contract["tasks"]["control"]["judge"] = "text"
+        self.assertEqual(ec.evidence_status(data, 0, contract)[0], "ERROR")
+        contract["tasks"]["control"]["judge"] = "prompt"
+        contract["tasks"]["missing"] = {"judge": "prompt"}
+        self.assertEqual(ec.evidence_status(data, 0, contract)[0], "ERROR")
+
+    def test_junit_missing_or_bad_counts_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            report = root / "results.json"
+            junit = root / "junit.xml"
+            report.write_text(json.dumps(self.report()), encoding="utf-8")
+            args = ["evidence", str(report), "--exit-code", "0", "--junit", str(junit)]
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(ec.main(args), 1)
+                junit.write_text("<testsuites tests='2' failures='0' errors='0'/>", encoding="utf-8")
+                self.assertEqual(ec.main(args), 1)
+                junit.write_text("<testsuites tests='1' failures='0' errors='0'/>", encoding="utf-8")
+                self.assertEqual(ec.main(args), 0)
 
     def test_cli_rejects_missing_or_invalid_json_and_skips(self):
         with tempfile.TemporaryDirectory() as tmp:
