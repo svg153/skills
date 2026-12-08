@@ -1,0 +1,17 @@
+name: vite-lazy-boundary-guard
+origin: https://github.com/svg153/skills
+origin_path: skills/vite-lazy-boundary-guard
+category: software-development
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: local
+  authoritative: local
+tags:
+- agent-skills
+- vite
+- rollup
+- bundle
+- performance
+- react
