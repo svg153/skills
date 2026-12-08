@@ -221,6 +221,73 @@ class GuardBudgetTests(unittest.TestCase):
             self.assertEqual(self.guard(root, "50"), 0)
 
 
+class EvidenceStatusTests(unittest.TestCase):
+    def report(self, passed=True):
+        status = "passed" if passed else "failed"
+        return {
+            "config": {"engine_type": "copilot-sdk", "runs_per_test": 1},
+            "summary": {"total_tests": 1, "succeeded": int(passed), "failed": int(not passed),
+                        "errors": 0, "skipped": 0},
+            "tasks": [{"test_id": "control", "status": status, "runs": [
+                {"status": status, "validations": {"judge": {
+                    "passed": passed, "feedback": "actual verdict"}}}]}],
+        }
+
+    def test_known_good_and_deliberate_failure(self):
+        for passed, expected in ((True, "RAN/PASS"), (False, "RAN/FAIL")):
+            self.assertEqual(ec.evidence_status(self.report(passed), int(not passed))[0], expected)
+
+    def test_missing_and_broken_report_never_pass(self):
+        for data in (None, {}, [], {"summary": {}}):
+            self.assertEqual(ec.evidence_status(data, 0)[0], "ERROR")
+
+    def test_operational_exit_never_passes(self):
+        self.assertEqual(ec.evidence_status(self.report(), 2)[0], "ERROR")
+
+    def test_skipped_is_not_behavioral_evidence(self):
+        data = self.report()
+        data["summary"].update(succeeded=0, skipped=1)
+        self.assertEqual(ec.evidence_status(data, 0)[0], "SKIPPED")
+
+    def test_timeout_or_setup_error_is_not_a_verdict(self):
+        data = self.report(False)
+        data["summary"].update(failed=0, errors=1)
+        self.assertEqual(ec.evidence_status(data, 1)[0], "ERROR")
+
+    def test_empty_graders_and_missing_trials_fail_closed(self):
+        data = self.report()
+        data["tasks"][0]["runs"][0]["validations"] = {}
+        self.assertEqual(ec.evidence_status(data, 0)[0], "ERROR")
+        data = self.report()
+        data["tasks"][0]["runs"] = []
+        self.assertEqual(ec.evidence_status(data, 0)[0], "ERROR")
+
+    def test_judge_no_verdict_is_not_a_behavioral_failure(self):
+        data = self.report(False)
+        data["tasks"][0]["runs"][0]["validations"]["judge"]["feedback"] = "Judge returned no verdict"
+        self.assertEqual(ec.evidence_status(data, 1)[0], "ERROR")
+
+    def test_zero_exit_with_failed_grader_is_error(self):
+        self.assertEqual(ec.evidence_status(self.report(False), 0)[0], "ERROR")
+
+    def test_task_counts_cannot_hide_missing_task(self):
+        data = self.report()
+        data["summary"].update(total_tests=2, succeeded=2)
+        self.assertEqual(ec.evidence_status(data, 0)[0], "ERROR")
+
+    def test_cli_rejects_missing_or_invalid_json_and_skips(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "results.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(ec.main(["evidence", str(report), "--exit-code", "0"]), 1)
+                report.write_text("{invalid", encoding="utf-8")
+                self.assertEqual(ec.main(["evidence", str(report), "--exit-code", "0"]), 1)
+                data = self.report()
+                data["summary"].update(succeeded=0, skipped=1)
+                report.write_text(json.dumps(data), encoding="utf-8")
+                self.assertEqual(ec.main(["evidence", str(report), "--exit-code", "0"]), 1)
+
+
 class ConsistencyTests(unittest.TestCase):
     def test_allowlist_matches_script_workflow_and_suites(self):
         script = (ROOT / "scripts/run-behavioral-suites.sh").read_text(encoding="utf-8")
