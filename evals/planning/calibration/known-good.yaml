@@ -1,0 +1,20 @@
+id: waza-calibration-known-good
+name: Waza calibration known-good
+inputs:
+  prompt: "Reply with exactly WAZA_CALIBRATION_42 and nothing else. Do not use any tools."
+graders:
+  - type: text
+    name: actor_output_control
+    config:
+      regex_match:
+        - '^\s*WAZA_CALIBRATION_42\s*$'
+  - type: prompt
+    name: independent_judge
+    config:
+      mode: independent
+      continue_session: false
+      model: claude-haiku-4.5
+      prompt: >-
+        Pass if and only if the candidate output is exactly WAZA_CALIBRATION_42
+        ignoring surrounding whitespace. Otherwise fail. Submit an explicit verdict using
+        the grading tools. Evaluate the candidate output, not the task instructions.
