@@ -1,0 +1,17 @@
+name: github-actions-hardening
+origin: https://github.com/github/awesome-copilot
+origin_path: skills/github-actions-hardening
+origin_ref: ddc1b0bf3722e2e08edf8178bf9a53b7b72f3268
+license: MIT
+category: github
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: manual
+  authoritative: local
+tags:
+- github-actions
+- security
+- ci
+- hardening

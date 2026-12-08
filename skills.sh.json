@@ -19,7 +19,11 @@
         "open-source-repo-bootstrap",
         "ci-capacity-fallback",
         "copilot-review-recovery",
-        "audit-finding-issues"
+        "audit-finding-issues",
+        "multi-feature-issue-delivery",
+        "github-actions-efficiency",
+        "github-actions-hardening",
+        "github-actions-runtime-upgrade-conventions"
       ]
     },
     {
@@ -33,7 +37,9 @@
         "startup-design",
         "startup-competitors",
         "startup-positioning",
-        "startup-pitch"
+        "startup-pitch",
+        "grill-me",
+        "grilling"
       ]
     },
     {
@@ -62,7 +68,21 @@
         "windows-agent-shell-quirks",
         "session-handoff-prompt",
         "perf-complexity-regression",
-        "ast-architecture-guards"
+        "ast-architecture-guards",
+        "software-factory",
+        "vite-lazy-boundary-guard",
+        "goal",
+        "tdd",
+        "codebase-design",
+        "diagnosing-bugs",
+        "domain-modeling",
+        "web-design-guidelines",
+        "code-review-and-quality",
+        "frontend-ui-engineering",
+        "incremental-implementation",
+        "archify",
+        "impeccable",
+        "ui-ux-pro-max"
       ]
     },
     {

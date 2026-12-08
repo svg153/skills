@@ -1,0 +1,17 @@
+name: domain-modeling
+origin: https://github.com/mattpocock/skills
+origin_path: skills/engineering/domain-modeling
+origin_ref: 9169c92c5e536f285f006f878095963b4afc675e
+license: MIT
+category: engineering
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: manual
+  authoritative: local
+tags:
+- domain-model
+- glossary
+- adr
+- vocabulary

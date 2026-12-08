@@ -1,0 +1,17 @@
+name: web-design-guidelines
+origin: https://github.com/vercel-labs/agent-skills
+origin_path: skills/web-design-guidelines
+origin_ref: 5a37a6329fbad3666c3207392a6a7c0110e92efb
+# NOTE: upstream (vercel-labs/agent-skills) declares no license file;
+# imported at the catalog owner's discretion. Verify before redistribution.
+category: creative
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: manual
+  authoritative: local
+tags:
+- ui
+- accessibility
+- design-review

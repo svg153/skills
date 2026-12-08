@@ -1,0 +1,17 @@
+name: goal
+origin: https://github.com/gsemet/copilot-goal-skill
+origin_path: plugins/copilot-goal-skill/skills/goal
+origin_ref: 70412754043ccb7ea81a13e749677aca86c6e377
+license: MIT
+category: productivity
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: manual
+  authoritative: local
+tags:
+- goal
+- orchestration
+- builder-inspector
+- verification

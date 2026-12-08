@@ -1,7 +1,9 @@
 name: judgment-day
 origin: https://github.com/Gentleman-Programming/gentle-ai
-origin_path: /gentle-ai
+origin_path: internal/assets/skills/judgment-day
+origin_ref: 016db31bbff71a57c9209ec5833a9ee556e62872
 category: software-development
+license: Apache-2.0
 status: active
 sync:
   enabled: false

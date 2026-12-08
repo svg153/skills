@@ -1,0 +1,17 @@
+name: archify
+origin: https://github.com/tt-a1i/archify
+origin_path: archify
+origin_ref: 6aeebd3978c23270b33016d14f48c72a313a2f04
+license: Apache-2.0
+category: engineering
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: manual
+  authoritative: local
+tags:
+- diagrams
+- architecture
+- html
+- visualization

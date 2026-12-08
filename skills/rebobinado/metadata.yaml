@@ -1,0 +1,17 @@
+name: rebobinado
+origin: https://github.com/jaet32/rebobinado
+origin_path: .claude/skills/rebobinado
+origin_ref: 3ac3e51824ff5a16a5b59db20627628002d965f6
+license: MIT
+category: creative
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: manual
+  authoritative: local
+tags:
+- whatsapp
+- wrapped
+- html
+- humor
