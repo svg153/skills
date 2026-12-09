@@ -512,13 +512,15 @@ def cell_evidence(data: object, contract: dict | None, status: str, reason: str,
 
 def collect_evidence(results_root: Path) -> list[dict]:
     cells = []
-    for path in sorted(results_root.glob("*/evidence-status.json")):
+    for directory in sorted(p for p in results_root.iterdir() if p.is_dir()) if results_root.is_dir() else []:
+        path = directory / "evidence-status.json"
         try:
             item = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(item, dict):
                 raise ValueError("invalid cell")
         except (OSError, ValueError):
-            item = {"execution_status": "ERROR", "reason": "unreadable normalized cell"}
+            item = {"execution_status": "INCOMPLETE" if not path.exists() else "ERROR",
+                    "reason": "no completed cell evidence" if not path.exists() else "unreadable normalized cell"}
         cells.append({"cell": path.parent.name, "raw_result": str(path.relative_to(results_root).parent / "results.json"),
                       **item})
     return cells
