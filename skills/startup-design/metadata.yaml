@@ -6,11 +6,10 @@ category: research
 status: active
 license: MIT
 sync:
-  enabled: true
-  interval: weekly
-  strategy: download
-  authoritative: upstream
-  channel: stable
+  enabled: false
+  interval: manual
+  strategy: manual
+  authoritative: local
 tags:
   - startup
   - validation
