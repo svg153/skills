@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import hashlib
 from pathlib import Path
 
 import yaml
@@ -43,6 +44,7 @@ def declared_contract(path: Path, actor=None, judge=None, trial_override=0, fall
         raise ValueError("catalog contract requires tasks/*.yaml")
     common = grader_map(spec.get("graders", []))
     tasks = {}
+    task_hashes = {}
     grader_models = set()
     for grader in spec.get("graders", []):
         if grader.get("type") == "prompt" and isinstance(grader.get("config"), dict) and grader["config"].get("model"):
@@ -64,10 +66,13 @@ def declared_contract(path: Path, actor=None, judge=None, trial_override=0, fall
         if not effective:
             raise ValueError("no declared grader")
         tasks[task_id] = effective
+        task_hashes[task_id] = hashlib.sha256(task_path.read_bytes()).hexdigest()
     if not tasks:
         raise ValueError("no declared tasks")
     return {"trials": trials, "tasks": tasks, "model": model, "judge_model": judge_model,
-            "grader_models": sorted(grader_models)}
+            "grader_models": sorted(grader_models), "skill": spec.get("skill"),
+            "suite_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "task_sha256": task_hashes}
 
 
 def main():

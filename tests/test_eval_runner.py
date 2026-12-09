@@ -19,6 +19,9 @@ import sys
 import yaml
 
 args = sys.argv[1:]
+if args[0] == "--version":
+    print("waza version 0.42.3 (fixture)")
+    sys.exit(0)
 if args[0] == "models":
     print(json.dumps([{"id": m} for m in ("claude-haiku-4.5", "claude-haiku-5.5", "mai-code-2-flash")]))
     sys.exit(0)
@@ -171,6 +174,9 @@ class RunnerControls(unittest.TestCase):
             data = json.loads((self.results / ("alpha--" + model) / "results.json").read_text())
             self.assertEqual(data["config"]["model_id"], model)
             self.assertEqual(data["config"]["runs_per_test"], 2)
+            status = json.loads((self.results / ("alpha--" + model) / "evidence-status.json").read_text())
+            self.assertEqual(status["execution_status"], "RAN/PASS")
+            self.assertEqual(status["tasks"][0]["passed_trials"], 2)
 
     def test_unavailable_matrix_model_aborts_before_inference(self):
         p, calls = self.run_wrapper("pass", matrix="claude-haiku-5.5,claude-sonnet-5.5", suite="alpha")

@@ -251,7 +251,7 @@ jobs:
         env:
           WAZA_MODEL: ${{ inputs.model }}
         run: |
-          python3 scripts/eval_cost.py summary eval-results --model "${WAZA_MODEL:-}" >> "$GITHUB_STEP_SUMMARY" || echo '::warning::could not render AI Credits summary'
+          python3 scripts/eval_cost.py summary eval-results --model "${WAZA_MODEL:-}" --evidence-json eval-results/evidence-index.json >> "$GITHUB_STEP_SUMMARY" || echo '::warning::could not render AI Credits summary'
 
       - name: Summarize skipped scheduled evaluation (nothing changed)
         if: steps.credentials.outputs.available == 'true' && steps.select.outputs.run != 'true'

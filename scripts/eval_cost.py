@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import xml.etree.ElementTree as ET
 import re
 import subprocess
@@ -464,6 +465,86 @@ def calibration_result(data: dict) -> tuple[bool, str]:
     return True, "known-good passed and deliberate failure failed for the expected reason"
 
 
+def cell_evidence(data: object, contract: dict | None, status: str, reason: str,
+                  exit_code: int, calibration: bool = False) -> dict:
+    """Small normalized evidence index; raw Waza JSON/JUnit remain authoritative."""
+    data = data if isinstance(data, dict) else {}
+    config = data.get("config") or {}
+    config = config if isinstance(config, dict) else {}
+    contract = contract or {}
+    usage = _usage(data) or {}
+    models = usage.get("model_metrics")
+    model = config.get("model_id")
+    tier = next((m["tier"] for m in MODEL_REGISTRY["models"] if m["id"] == model), "unknown")
+    observed = sorted(models) if isinstance(models, dict) else []
+    result = {
+        "schema_version": 1, "kind": "calibration" if calibration else "catalog",
+        "execution_status": status, "reason": reason, "waza_exit_code": exit_code,
+        "skill": contract.get("skill"), "suite_sha256": contract.get("suite_sha256"),
+        "task_sha256": contract.get("task_sha256"), "commit_sha": os.environ.get("GITHUB_SHA"),
+        "engine": config.get("engine_type"), "engine_version": os.environ.get("WAZA_VERSION_OBSERVED"),
+        "model": model, "judge_model": config.get("judge_model"),
+        "observed_usage_models": observed, "tier": tier, "trials": config.get("runs_per_test"),
+        "timestamp": data.get("timestamp"), "ai_credits": ai_credits(data),
+        "usage": {key: usage.get(key) for key in
+                  ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")},
+        "run_url": ("https://github.com/" + os.environ["GITHUB_REPOSITORY"] + "/actions/runs/" +
+                    os.environ["GITHUB_RUN_ID"]) if os.environ.get("GITHUB_REPOSITORY") and
+                    os.environ.get("GITHUB_RUN_ID") else None,
+        "tasks": [],
+    }
+    # Invalid or omitted evidence must not be transformed into skill-quality scores.
+    if status not in ("RAN/PASS", "RAN/FAIL"):
+        return result
+    for task in data["tasks"]:
+        runs = task["runs"]
+        grader_counts = {}
+        for run in runs:
+            for name, verdict in run["validations"].items():
+                counts = grader_counts.setdefault(name, {"passed": 0, "failed": 0})
+                counts["passed" if verdict["passed"] else "failed"] += 1
+        passed = sum(run["status"] == "passed" for run in runs)
+        result["tasks"].append({"id": task["test_id"], "status": task["status"],
+                                "passed_trials": passed, "trials": len(runs),
+                                "pass_rate": passed / len(runs), "graders": grader_counts})
+    return result
+
+
+def collect_evidence(results_root: Path) -> list[dict]:
+    cells = []
+    for directory in sorted(p for p in results_root.iterdir() if p.is_dir()) if results_root.is_dir() else []:
+        path = directory / "evidence-status.json"
+        try:
+            item = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(item, dict):
+                raise ValueError("invalid cell")
+        except (OSError, ValueError):
+            item = {"execution_status": "INCOMPLETE" if not path.exists() else "ERROR",
+                    "reason": "no completed cell evidence" if not path.exists() else "unreadable normalized cell"}
+        cells.append({"cell": path.parent.name, "raw_result": str(path.relative_to(results_root).parent / "results.json"),
+                      **item})
+    return cells
+
+
+def render_task_evidence(cells: list[dict]) -> str:
+    if not cells:
+        return ""
+    lines = ["", "## Per-cell execution and task evidence", "",
+             "| Cell | Actor | Judge | Status | Task | Passed/trials | AI Credits (cell total) |",
+             "| --- | --- | --- | --- | --- | ---: | ---: |"]
+    for cell in cells:
+        tasks = cell.get("tasks") or [{}]
+        for index, task in enumerate(tasks):
+            counts = f"{task['passed_trials']}/{task['trials']}" if "passed_trials" in task else "not measured"
+            credits = cell.get("ai_credits")
+            cost = f"{credits:.6g}" if index == 0 and credits is not None else ""
+            fields = (cell.get("cell"), cell.get("model"), cell.get("judge_model"),
+                      cell.get("execution_status"), task.get("id"), counts, cost)
+            lines.append("| " + " | ".join(str(value or "").replace("|", "&#124;").replace("\n", " ") for value in fields) + " |")
+    lines += ["", "Calibration cells are evaluator controls, not skill quality; single-trial rates are smoke evidence."]
+    return "\n".join(lines) + "\n"
+
+
 def _cmd_evidence(args: argparse.Namespace) -> int:
     try:
         data = json.loads(Path(args.report).read_text(encoding="utf-8"))
@@ -489,6 +570,11 @@ def _cmd_evidence(args: argparse.Namespace) -> int:
         except (OSError, ET.ParseError, KeyError, ValueError):
             status, reason = "ERROR", "missing, malformed or inconsistent JUnit report"
     print(f"Evidence status: {status} ({reason})")
+    if args.status_output:
+        payload = cell_evidence(data, contract, status, reason, args.exit_code, args.calibration)
+        if args.calibration:
+            payload["calibration_passed"] = status == "RAN/FAIL" and calibration_result(data)[0]
+        Path(args.status_output).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     if args.calibration:
         if status != "RAN/FAIL":
             print("Calibration: ERROR (expected a completed deliberate failure)")
@@ -535,6 +621,7 @@ def main(argv: list[str] | None = None) -> int:
     summ = sub.add_parser("summary")
     summ.add_argument("results_root")
     summ.add_argument("--model", default="")
+    summ.add_argument("--evidence-json")
     guard = sub.add_parser("guard")
     guard.add_argument("results_root")
     guard.add_argument("--cap", type=float, required=True)
@@ -551,6 +638,7 @@ def main(argv: list[str] | None = None) -> int:
     evidence.add_argument("--contract")
     evidence.add_argument("--junit")
     evidence.add_argument("--calibration", action="store_true")
+    evidence.add_argument("--status-output")
     args = parser.parse_args(argv)
     if args.cmd == "select":
         return _cmd_select(args)
@@ -568,7 +656,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "evidence":
         return _cmd_evidence(args)
-    sys.stdout.write(render_summary(Path(args.results_root), args.model))
+    root = Path(args.results_root)
+    cells = collect_evidence(root)
+    if args.evidence_json:
+        Path(args.evidence_json).write_text(json.dumps({"schema_version": 1, "cells": cells}, indent=2) + "\n", encoding="utf-8")
+    sys.stdout.write(render_summary(root, args.model) + render_task_evidence(cells))
     return 0
 
 
