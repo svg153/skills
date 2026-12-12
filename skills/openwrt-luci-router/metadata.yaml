@@ -1,0 +1,21 @@
+name: openwrt-luci-router
+origin: https://github.com/svg153/skills
+origin_path: skills/openwrt-luci-router
+category: devops
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: local
+  authoritative: local
+tags:
+  - router
+  - openwrt
+  - luci
+  - ubus
+  - uci
+  - networking
+  - wifi
+  - backup
+  - restore
+  - cpe
