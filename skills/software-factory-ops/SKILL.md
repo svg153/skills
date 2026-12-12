@@ -4,7 +4,7 @@ description: "Trigger: ejecutar work orders de Software Factory; continuar el bu
 license: "MIT"
 metadata:
   author: "svg153"
-  version: "1.0"
+  version: "1.1"
 ---
 
 # Software Factory — Playbook operativo (cómo se trabaja de verdad)
@@ -30,6 +30,9 @@ repetir, y cómo cerrar la sesión.
 - Estado del repo objetivo: clona a un dir temporal de trabajo (p. ej. `sf-work\<repo>`) para
   diffs/grep de SOLO LECTURA. `git fetch origin main` antes de verificar nada (los clones
   locales quedan rancios y producen hallazgos falsos).
+- Alternativa verificada (más rápida, round 4 real): trabajar sobre las ramas locales del
+  propio checkout con `git fetch origin` + `git merge-tree` y `git grep <rango> origin/<rama>`,
+  sin clonar. Válido mientras no se muten refs de trabajo (no checkout/reset/rebase).
 
 ## 1. Trabajo fase por fase
 
@@ -73,9 +76,12 @@ Para cada tarea de `next`: trabajar → escribir `result_file` → `complete`. E
    6. Datos sensibles: scan de secretos en results/ + notas sobre `state.notes`.
    7. Veredicto **SÍ/NO continuar**, con qué trabajo justificaría un round extra si
       `max_rounds` ya se alcanzó.
-4. **Actualiza `issues-draft.json`** (escribe con `Set-Content` y here-string `@' ... '@`;
+4. **Orden de merge del round**: consulta `sf.mjs prs <repoPath>` (readiness del PR train);
+   si no existe o está vacío, calcúlalo tú: PRs que desbloquean gates (tests/deps) primero,
+   el resto en cualquier orden y el que cambie reglas de lint/CI último.
+5. **Actualiza `issues-draft.json`** (escribe con `Set-Content` y here-string `@' ... '@`;
    herramientas de creación de ficheros fallan si el archivo ya existe).
-5. `sf.mjs complete <repoPath> <taskId>` → `sf.mjs status` para confirmar terminación.
+6. `sf.mjs complete <repoPath> <taskId>` → `sf.mjs status` para confirmar terminación.
 
 ## 3. Reglas de verificación (lecciones de producción — no repetir)
 
@@ -108,10 +114,15 @@ Tras la security review, presenta los hallazgos con este formato exacto (emojis 
 | 1 | ⚪ LOW | path/file.mjs | 18-45 | descripción | 3/10 |
 ```
 
-Si hay hallazgos, ofrece follow-up con `ask_user` (3 opciones): "Fix highest severity
-issues" / "Fix all issues" / "Commit a summary of findings" (SECURITY-REVIEW.md con
-tráiler `Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>`).
-Si el usuario no está disponible (autopilot), decide con criterio y no bloquees.
+Si hay hallazgos y el usuario está disponible, ofrece follow-up con `ask_user` (3 opciones):
+"Fix highest severity issues" / "Fix all issues" / "Commit a summary of findings"
+(SECURITY-REVIEW.md con tráiler
+`Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>`).
+
+**En autopilot NO uses `ask_user`** (bloquea el bucle sin respuesta): decide con criterio —
+normalmente convertir los hallazgos en issues nuevas del `issues-draft.json` — y documenta
+la decisión elegida en el `result_file` y en el informe final. Nunca pidas confirmación para
+escalar de modelo ni para follow-ups de seguridad; procede y explica al final.
 
 ## 5. Quirks de PowerShell + gh (verificados)
 
@@ -126,6 +137,15 @@ Si el usuario no está disponible (autopilot), decide con criterio y no bloquees
   `Set-Content` con here-string.
 - Salidas largas del runner (notes acumuladas) → trunca o selecciona campos con
   `ConvertFrom-Json | Select-Object ...`.
+- `reviewThreads` en GraphQL REQUIERE `first: 100` (o gh falla con "You must provide a
+  `first` or `last` value"). Escribe la query como JSON a fichero con comillas simples de
+  PowerShell (vigila el balance de llaves: `{repository{pullRequest(n){reviewThreads{nodes{...}}}}}`)
+  y pasa `gh api graphql --input "$env:TEMP\sf-gq.json"`.
+- Bodies de PR largos o con markdown complejo → escríbelos a un temporal
+  (`[System.IO.File]::WriteAllText`) y usa `gh pr create --body-file` (evita el quoting de
+  `--body "..."`).
+- Iterar arrays de `state.json` (`$st.issues | ForEach-Object`); NO uses
+  `.PSObject.Properties` sobre un array.
 
 ## 6. Cierre de sesión
 
@@ -139,6 +159,18 @@ Si el usuario no está disponible (autopilot), decide con criterio y no bloquees
 3. **Límites que nunca se cruzan**: no mergear PRs (decisión del usuario/policies), no
    push de artefactos de review, no leer bases privadas (p. ej. data.db) sin informar, no
    instalar ni recargar extensiones activas, el estado solo en `.software-factory/`.
+
+   **Excepción — merge autónomo autorizado**: si el usuario autoriza explícitamente en su
+   mensaje que el bucle mergee los PRs (necesario para que el bucle no se pare esperando
+   merges humanos: WIP=1 merge-first se estanca si nadie mergea), entonces:
+   - Merge SOLO con `gh pr merge <n> --repo owner/repo --squash --delete-branch`.
+     Nunca `--admin`; nunca con checks de CI en rojo (`gh pr checks <n>` primero).
+   - Respeta el orden de merge recomendado por la review; espera CI terminado antes de
+     cada merge; si un check falla, arregla en la propia rama o documenta el bloqueo.
+   - Tras cada merge verifica `merged_at != null`, que la issue cerró, y pasa el item del
+     Project a Done.
+   - Sin esa autorización explícita, sigue la regla general: abrir PR y dejar que las
+     policies/usuario decidan.
 4. Cierre de la tarea con resumen completo cuando todo esté verificado.
 
 ## 7. Bootstrap del bucle (prompt de arranque típico)
