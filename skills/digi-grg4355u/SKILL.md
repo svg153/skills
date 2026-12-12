@@ -52,6 +52,28 @@ Tras `apply`/`restore`, verificar los canales con `radio_channels()` y, si hay u
 - WPS sigue activado (`wps_state=2`): candidato a desactivar por seguridad.
 - Un reinicio fuerza el *Inform* TR-069, que es cuando el ACS empuja actualizaciones.
 
+## Fallo conocido: DNS del router a 12 s
+
+Síntoma: un cliente con DNS = `192.168.1.1` tarda **12 s** en resolver (o parece que no hay internet), mientras HTTP por IP funciona (200 OK). El ping y la velocidad son normales.
+
+Causa: la sección `network.iphost_0` (enlace estático de Digi, `10.23.208.133`) declara
+`dns = 100.100.1.1, 100.90.1.1`, que **no responden a ping** (0/2, tampoco HTTPS). netifd los
+escribe en `/tmp/resolv.conf.d/resolv.conf.auto` y dnsmasq los intenta primero → ~5 s por
+consulta en el router, ~12 s desde un cliente.
+
+Arreglo inmediato (cliente): poner DNS públicos en la interfaz y listo.
+
+```powershell
+Set-DnsClientServerAddress -InterfaceAlias 'Ethernet' -Value 1.1.1.1,1.0.0.1,8.8.8.8
+```
+
+Arreglo en el router (afecta a toda la casa): `uci delete network.iphost_0.dns` + commit, y
+aplicarlo con un reinicio o `ifup iphost_0`.
+
+**No hacer**: poner `noresolv=1` + `server=[...]` en dnsmasq deja el router **sin resolver**
+en este firmware (probado; se revirtió). El `kill` de dnsmasq sí sirve para recargarlo:
+`/bin/kill <pid>` (procd lo respawnea) usando el PID de `luci.getProcessList`.
+
 ## References
 
 - Skill `openwrt-luci-router` → `assets/luci_client.py` (cliente) y `references/ubus-quirks.md`.
