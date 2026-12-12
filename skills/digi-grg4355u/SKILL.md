@@ -31,6 +31,29 @@ Solo hay dos radios; no existe 6 GHz. MLO (`apmld1`) enlaza `ra6` (2,4) + `rai6`
 
 Además, en el PC: MTU `1492` en la interfaz Ethernet (la línea es PPPoE).
 
+## Config ya alineada con buenas prácticas (no tocar)
+
+Verificado en `wireless`: `ieee80211w=1` (PMF), `ieee80211k=1` y `ieee80211r=1`,
+`bss_transition=1` (roaming rápido), `dfs_enable=1` en 5 GHz, `country=ES`,
+`beacon_int=100`, `vow_airtime_fairness_en=1`, MLO activo, band steering **desactivado**
+(`cxt_easymesh.bs20`), UPnP desactivado, WAN PPPoE con `mtu=1492`.
+
+Recomendaciones de la industria para WiFi 7 que ya se cumplen: 80 MHz en 5 GHz,
+20 MHz y canal 1/6/11 en 2,4 GHz, PMF obligatorio, MLO encendido, band steering apagado.
+
+## WPS desactivado
+
+`ra0` y `rai0` tenían `wps_state=2` y `wps_pushbutton=1`. Puesto a `0`/`0` y commiteado
+sin recargar la radio (aplica en el siguiente reinicio). Motivo: WPS es superficie de
+ataque (PIN de 8 dígitos, reaver) y no se usa si emparejas con contraseña.
+
+## Pendiente de aplicar en un reinicio
+
+1. `network.iphost_0` ya no tiene `dns` (arregla el DNS a 12 s para toda la casa).
+2. WPS desactivado en `ra0`/`rai0`.
+
+Un `wifi reload` o reboot los activa. **No hace falta ninguna otra acción.**
+
 ## Execution Steps
 
 ```powershell
