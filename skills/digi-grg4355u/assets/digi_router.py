@@ -47,18 +47,54 @@ ORIGINAL = {"2.4g": {"channel": "auto", "htmode": "EHT20", "autoch": "3"},
             "5g": {"channel": "auto", "htmode": "EHT160", "autoch": "3"}}
 
 
+def _credman_read(target):
+    """Lee una credencial generica de Windows Credential Manager (DPAPI)."""
+    import ctypes
+    from ctypes import wintypes
+
+    class CREDENTIAL(ctypes.Structure):
+        _fields_ = [("Flags", wintypes.DWORD),
+                    ("Type", wintypes.DWORD),
+                    ("TargetName", wintypes.LPWSTR),
+                    ("Comment", wintypes.LPWSTR),
+                    ("LastWritten", wintypes.FILETIME),
+                    ("CredentialBlobSize", wintypes.DWORD),
+                    ("CredentialBlob", ctypes.POINTER(ctypes.c_byte)),
+                    ("Persist", wintypes.DWORD),
+                    ("AttributeCount", wintypes.DWORD),
+                    ("Attributes", ctypes.c_void_p),
+                    ("TargetAlias", wintypes.LPWSTR),
+                    ("UserName", wintypes.LPWSTR)]
+
+    ptr = ctypes.POINTER(CREDENTIAL)()
+    CRED_TYPE_GENERIC = 1
+    drain = ctypes.windll.advapi32
+    drain.CredReadW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                ctypes.POINTER(ctypes.POINTER(CREDENTIAL))]
+    drain.CredReadW.restype = wintypes.BOOL
+    if not drain.CredReadW(target, CRED_TYPE_GENERIC, 0, ctypes.byref(ptr)):
+        return None
+    try:
+        cred = ptr.contents
+        raw = ctypes.string_at(cred.CredentialBlob, cred.CredentialBlobSize)
+        return raw.decode("utf-16-le", "ignore")
+    finally:
+        drain.CredFree(ptr)
+
+
 def password():
     if os.environ.get("ROUTER_PW"):
         return os.environ["ROUTER_PW"]
-    try:
-        out = subprocess.run(["cmdkey", "/list:192.168.1.1-digi"], capture_output=True,
-                             text=True, timeout=10).stdout
-        if "192.168.1.1-digi" in out:
-            print("(hay credencial guardada, pero cmdkey no la expone; "
-                  "define ROUTER_PW)", file=sys.stderr)
-    except Exception:
-        pass
-    raise SystemExit("Define ROUTER_PW con la contrasena del router")
+    for target in ("192.168.1.1-digi", "192.168.1.1"):
+        try:
+            pw = _credman_read(target)
+        except Exception:
+            pw = None
+        if pw:
+            print(f"(contraseña leída de Credential Manager: {target})", file=sys.stderr)
+            return pw
+    raise SystemExit("Define ROUTER_PW, o guarda la credencial con:\n"
+                     "  cmdkey /generic:192.168.1.1-digi /user:user /pass:<contraseña>")
 
 
 def connect():

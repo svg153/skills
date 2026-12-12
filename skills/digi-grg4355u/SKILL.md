@@ -13,7 +13,7 @@ Aplica la skill genérica `openwrt-luci-router` con estos datos concretos.
 
 ## Hard Rules
 
-- Acceso: `https://192.168.1.1` (`digi.home`), usuario `user`. Contraseña en Credential Manager, target `192.168.1.1-digi`.
+- Acceso: `https://192.168.1.1` (`digi.home`), usuario `user`. Contraseña en Credential Manager, target `192.168.1.1-digi`; el script la lee por `CredReadW` y no se le pasa por parámetro.
 - Firmware **DIG-1.3.22** (`r0-b62c1086`), target `airoha/grg4355u`, board `econet,en7581`, kernel 5.4.55.
 - **No tocar** el SSID oculto `1di0abuh9O` (secciones `ra5`/`rai5`, `mwds=1`): es la red de gestión de Digi.
 - Las redes `GUEST-*` (`ra1`–`ra4`, `rai1`–`rai4`) están desactivadas a propósito.
@@ -34,7 +34,8 @@ Además, en el PC: MTU `1492` en la interfaz Ethernet (la línea es PPPoE).
 ## Execution Steps
 
 ```powershell
-$env:ROUTER_PW = '<contraseña>'
+# La contraseña sale de Credential Manager (target 192.168.1.1-digi).
+# Solo si no está guardada: $env:ROUTER_PW = '<contraseña>'
 python digi_router.py status      # versión, canales y radios reales
 python digi_router.py snapshot    # copia a ~/.digi-router/
 python digi_router.py apply       # canales 6 / 36
