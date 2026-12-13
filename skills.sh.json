@@ -23,7 +23,8 @@
         "multi-feature-issue-delivery",
         "github-actions-efficiency",
         "github-actions-hardening",
-        "github-actions-runtime-upgrade-conventions"
+        "github-actions-runtime-upgrade-conventions",
+        "issue-triage-automation"
       ]
     },
     {
@@ -80,6 +81,7 @@
         "code-review-and-quality",
         "frontend-ui-engineering",
         "incremental-implementation",
+        "issue-implementation",
         "archify",
         "impeccable",
         "ui-ux-pro-max"
