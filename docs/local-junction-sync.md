@@ -1,14 +1,31 @@
 # Local junction sync (single-source skills)
 
-This repository is the single source of truth for locally installed agent skills.
-Agent runtimes that read skills from user directories consume the catalog through
-NTFS junctions instead of independent copies.
+The catalog repository `svg153/skills` is the single source of truth for
+locally installed agent skills. Agent runtimes that read skills from user
+directories consume the catalog through NTFS junctions instead of independent
+copies.
+
+## Two-checkout topology
+
+Two local checkouts of `svg153/skills` exist, each with a single job:
+
+| Checkout | Role | Rules |
+| --- | --- | --- |
+| `C:\Users\<user>\.copilot\repos\skills` | **Sync clone.** Serves the junctions and is maintained by the daily `skill-sync-daily` automation. | Stays on `main` always. No feature branches, no manual edits, no `git checkout` to other branches. |
+| `C:\Users\<user>\skills` | **Dev clone.** Day-to-day feature work: branches, commits, PRs, `npx skills`, new skills. | Feature branches and PRs happen here only. Push, then merge via PR; the sync clone picks the result up on the next daily pull. |
+
+Why two clones: a single checkout cannot both stay pinned on `main` (junctions
+and the daily sync require it) and host day-to-day branch work — checking a
+feature branch out of the sync clone silently breaks every installed skill.
+Keeping the work in the dev clone makes that failure mode impossible: the sync
+clone's branch guard then only ever flags genuine accidents.
 
 ## Layout
 
 | Path | Role |
 | --- | --- |
-| `C:\Users\<user>\.copilot\repos\skills\skills\<name>` | Canonical skill payload (this repo). |
+| `C:\Users\<user>\.copilot\repos\skills\skills\<name>` | Canonical skill payload (sync clone). |
+| `C:\Users\<user>\skills` | Dev clone for feature work and PRs. |
 | `~\.copilot\skills\<name>` | Junction → `repos\skills\skills\<name>` (Copilot CLI / Copilot App). |
 | `~\.codex\skills\<name>` | Junction → `repos\skills\skills\<name>` (Codex). |
 | `~\.claude\skills` | Junction → `~\.copilot\skills` (Claude shares the same installed set). |
@@ -83,13 +100,27 @@ it can delete the target directory contents.
 
 ## Drift handling
 
-A daily automation runs in this repo:
+A daily automation (`skill-sync-daily`) runs in the sync clone
+(`~\.copilot\repos\skills`):
 
-1. `git pull --rebase` the default branch.
+1. `git pull --rebase` the default branch (this is also how merged PRs from the
+   dev clone reach the junctions).
 2. Detect working-tree changes under `skills/` that originate from agent edits
    made through the junctions.
 3. Commit them on `chore/skill-sync-<date>` and push, so catalog changes always
    go through the normal PR/CI validation path.
+4. End on `main`, always. If the sync clone is found on any other branch, the
+   automation stops and reports instead of touching it — that state means
+   someone ran feature work in the sync clone by mistake; move it to the dev
+   clone instead.
+
+Quick day-to-day commands (run in the **dev clone**, not the sync clone):
+
+```powershell
+cd $env:USERPROFILE\skills
+git checkout -b task/<topic>      # feature work here only
+git push -u origin task/<topic>   # then open a PR and merge it
+```
 
 ## Verification
 
