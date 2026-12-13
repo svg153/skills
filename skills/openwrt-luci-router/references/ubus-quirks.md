@@ -70,3 +70,24 @@ Las secciones no se llaman `radio0`/`radio1`. Se descubren por `.type == "wifi-d
 - `autoch: 3` = selección automática de canal (ignora `channel`).
 - Para fijar canal: `channel` numérico **y** `autoch: 0`.
 - `htmode` con familia `EHT`/`HE`/`VHT`/`HT`; conservar la familia al cambiar el ancho.
+
+## Quirks confirmados en campo (sesión 2026-12)
+
+- **La ACL cambia tras cada reboot**: `/bin/cat`, `/bin/netstat` y `/bin/logread` pasan a
+  estar bloqueados (status 6/4). Reconsultar `session.access` tras reinicios; no dar por
+  válida una ACL de una sesión anterior.
+- `/usr/sbin/logread -e ^` figura como permitido pero con argumentos devuelve status 4;
+  `iwinfo` puede listar pero no dar info fiable (canal erróneo).
+- **`uci_changes()` no es fiable**: devuelve `{"changes": []}` incluso tras un commit con
+  cambios. Verificar siempre con `uci get`.
+- Recargar dnsmasq: `luci.getProcessList` para el PID → `file exec /bin/kill <pid>` →
+  procd lo respawnea (~10 s). Funciona aunque `/bin/kill` esté en la ACL como `exec`.
+- **TR-069/ACS de Digi**: tras cada *Inform* (boot, o el ACS cuando quiere) puede
+  reescribir secciones de `network`. En este router `iphost_0.dns` se revierte a los
+  DNS CGNAT del operador, mientras `ieee80211r`, `wps_*` y `dhcp server` sobreviven.
+  Comprobar tras cualquier reinicio que tus cambios en `network` siguen ahí.
+- `uci set` con listas de strings funciona para opciones tipo `dns`
+  (`"dns": ["1.1.1.1","8.8.8.8"]`).
+- Tráfico originado por el router puede estar filtrado por el operador aunque el NAT de
+  clientes funcione: probar antes con `nslookup`/`traceroute` desde el router antes de
+  diagnosticar dnsmasq.
