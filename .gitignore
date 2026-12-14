@@ -24,3 +24,6 @@ eval-results/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local-only skills (machine-specific, never publish)
+skills/digi-grg4355u/
