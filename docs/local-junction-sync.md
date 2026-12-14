@@ -107,8 +107,9 @@ A daily automation (`skill-sync-daily`) runs in the sync clone
    dev clone reach the junctions).
 2. Detect working-tree changes under `skills/` that originate from agent edits
    made through the junctions.
-3. Commit them on `chore/skill-sync-<date>` and push, so catalog changes always
-   go through the normal PR/CI validation path.
+3. Run the privacy gate (see below); only if it passes, commit them on
+   `chore/skill-sync-<date>` and push, so catalog changes always go through the
+   normal PR/CI validation path.
 4. End on `main`, always. If the sync clone is found on any other branch, the
    automation stops and reports instead of touching it — that state means
    someone ran feature work in the sync clone by mistake; move it to the dev
@@ -121,6 +122,35 @@ cd $env:USERPROFILE\skills
 git checkout -b task/<topic>      # feature work here only
 git push -u origin task/<topic>   # then open a PR and merge it
 ```
+
+## Privacy gate (mandatory before any sync commit or push)
+
+`svg153/skills` is a **public** repository: every push publishes content, even
+without a PR, and git history is permanent. Agent edits arrive through the
+junctions and land in the sync clone's working tree, so the sync automation
+must screen what it is about to publish (step 3.5 in `skill-sync-daily`).
+
+Block the commit (leave changes in the working tree, report file:line and the
+matched pattern) when a diff contains:
+
+- **Secrets**: GitHub PATs (`ghp_…`, `github_pat_…`), `sk-…`/`sk-ant-…` keys,
+  AWS keys, Slack tokens, private key blocks, or any literal
+  `password`/`passwd`/`secret` assignment. Placeholders, environment variables,
+  Credential Manager references and `example.com`/`example.invalid` values are
+  fine.
+- **Real-machine paths**: `C:\Users\<real-username>`, `/home/<real-username>`,
+  `/Users/<real-username>` (use `<user>` placeholders in docs).
+- **Private network/identity**: LAN IPs (`192.168.x.x`, `10.x.x.x`), internal
+  hostnames (`.home`, `.lan`, `.local`), Tailscale/VPN host names.
+- **Session artifacts**: session-state UUIDs with content, offer tokens,
+  cookies.
+
+When a skill legitimately needs machine-specific data (for example a home
+router profile), the fix is not to publish it: mark the skill
+`sync.strategy: local` in `metadata.yaml` and keep the specifics out of the
+public catalog, or generalize the content to placeholders. Remember that git
+history stays public even after sanitizing: removal requires an explicit,
+owner-approved history rewrite.
 
 ## Verification
 
