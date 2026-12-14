@@ -142,6 +142,7 @@ The framework selection evidence is preserved in `docs/adr/0001-behavioral-skill
 - `metadata.yaml` records real provenance and one valid lifecycle mode.
 - Imported content is attributable and legally reusable.
 - Public files contain no secrets/customer/private repository data.
+- Skills tied to personal infrastructure contain only generic operations; installation-specific data (LAN facts, hostnames, MACs, credentials, personal writing samples) stays in a private repository, and persona/voice skills stay private unless explicitly authorized (see [docs/skill-privacy-model.md](docs/skill-privacy-model.md)).
 - Generated distribution surfaces are current.
 - `npx skills` discovers the skill without parser skips.
 - Automatic upstream entries use only the generic synchronization mechanism.

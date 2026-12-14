@@ -83,6 +83,7 @@ Shell tests run with `bash tests/<name>.sh`. Workflow changes must keep the base
 ## Rules
 
 - **Public repository.** Never commit client or customer data, employer or project names from private work, personal locations or addresses, credentials, tokens, private repository details, or working exploit details. Local-only skills that need such data stay outside this repo.
+- **Public skill / private profile split.** Skills that touch personal infrastructure or personal voice keep two layers: generic, portable operations (including documented factory defaults) live here; installation-specific facts (LAN IPs, hostnames, SSIDs, MACs, credentials, personal profiles) live in the maintainer's private repository and never enter the catalog. Persona/voice skills (writing-style imitation) are private by default and become public only with explicit maintainer authorization. See [docs/skill-privacy-model.md](docs/skill-privacy-model.md).
 - **Skills must not self-modify at runtime.** A skill's instructions and scripts must not rewrite its own `SKILL.md`, `metadata.yaml`, or catalog files when used; catalog changes go through PRs.
 - **No second source of truth.** Do not add registries, manifests, or copies that duplicate canonical state.
 - **No session artifacts.** Do not commit agent scratch notes, recovery logs, or task journals (`odd/` is gitignored).
