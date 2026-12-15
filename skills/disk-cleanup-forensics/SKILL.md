@@ -4,7 +4,7 @@ description: "Trigger: análisis de disco, liberar espacio, disco lleno, disk fu
 license: Apache-2.0
 metadata:
   author: svg153
-  version: "1.1"
+  version: "1.2"
 ---
 
 ## Activation Contract
@@ -113,6 +113,51 @@ Remove-Item <clone-dead> -Recurse -Force                 # standalone; saltar lo
 - El **padre** de worktrees candidatos NO se borra (es el repo primario, puede alojar worktrees vivos).
 - Medir `Get-Volume` antes/después y registrar Δ. Caso real: 17 worktrees + 5 clones + 78 huérfanos = **+13,6 GB** en una pasada.
 - `Remove-Item` falla en dirs con ficheros bloqueados por procesos vivos (code-review-graph, graphify-mcp, MCP servers) → reportarlos como "bloqueados, cerrar proceso primero".
+
+## Fase 0e-ALT — Automatización de worktrees: DRY-RUN vs EXECUTE (lección 2026-12-14)
+
+Sección operativa para automatismos que evalúan worktrees de agentes. Dos modos, misma lógica:
+
+| Modo | Escrituras | Uso |
+|---|---|---|
+| **DRY-RUN** | CERO. Ni `git worktree remove`, ni `prune`, ni `Remove-Item` | Automatismo diario de análisis; cualquier sesión que quiera "ver qué se borraría" |
+| **EXECUTE** | Solo lo listado y aprobado por las condiciones | Automatismo semanal de borrado (o lanzamiento manual del usuario) |
+
+### Reglas de oro (learned the hard way, 2026-12-14)
+
+1. **Los dirs de primer nivel bajo `~/.copilot/copilot-worktrees\` y `~/.copilot\repos\` son CONTENEDORES de proyecto**, no worktrees. Agrupan varios worktrees del mismo repo (p. ej. `copilot-worktrees\<repo>\<rama>`). JAMÁS tratarlos como "huérfanos sin .git" ni borrarlos/vaciarlos con `Remove-Item`. Un borrado recursivo a medio fallar puede destruir worktrees y sus sesiones en la app.
+2. **Solo se borran worktrees con `git -C <repo-padre> worktree remove --force <ruta>`**, enumerados desde `git worktree list --porcelain` de cada repo padre (`.copilot\repos\*` con `.git` y los main_repo_path registrados en `data.db`). Nunca walking de directorios con Remove-Item.
+3. Clones standalone (`.git` es directorio, no fichero gitfile): mismos criterios; `Remove-Item` solo del clon individual ya identificado, nunca de su contenedor.
+4. `git worktree prune` al final por repo: seguro (solo limpia registros obsoletos). En DRY-RUN se reporta qué limpiaría prune sin ejecutarlo.
+
+### Condiciones de borrado (TODAS juntas, en EXECUTE y evaluadas y reportadas en DRY-RUN)
+
+- **a) Fusionado/publicado**: HEAD contenido en alguna rama remota (`git branch -r --contains HEAD`).
+- **b) Cero commits sin push**: `git log --branches --not --remotes --oneline` vacío.
+- **c) Working tree limpio**: `git status --porcelain` vacío.
+- **d) GUARD DE ACTIVIDAD (7 días) — innegociable, revisar TODAS las fuentes**:
+  1. Fecha del último commit: `git log -1 --format=%ct`.
+  2. Ficheros: `LastWriteTime` más reciente dentro del worktree.
+  3. **Actividad de chat/sesión asociada al worktree** (aunque no haya cambiado ningún fichero):
+     - **Copilot App/CLI**: en `~/.copilot/session-state/*/workspace.yaml` buscar workspaces cuyo `path` apunte al worktree (o su contenedor/proyecto); leer el timestamp del último evento user/assistant en `events.jsonl` de esa sesión. Locks `inuse.*` presentes = sesión viva → SKIP.
+     - **Codex**: `~/.codex/sessions/**/*.jsonl` — mtime del rollout y búsqueda del path/repo dentro.
+     - **Claude Code**: `~/.claude/projects/<slug-proyecto>/*.jsonl` — mtime y búsqueda del path.
+     - Cualquier otra fuente donde el worktree o su rama aparezcan como workspace de una sesión de agente.
+     - **Última actividad de cualquiera de estas fuentes < 7 días → SKIP**, aunque los ficheros estén intactos: se está investigando/trabajando en esa rama por chat.
+  4. Si una fuente no existe o no es legible, tratar como "sin actividad" pero anotarlo en el informe.
+- **e) Directorio accesible** (lectura OK, sin locks que impidan evaluar).
+
+### Informe obligatorio (idéntico en ambos modos)
+
+Tabla por worktree evaluado:
+
+| Worktree | Repo padre | Rama | Size | Veredicto | Motivo git (a/b/c) | Último commit | Último fichero | Último chat (fuente+fecha) |
+
+- Veredicto: `DELETE` / `KEEP-condición-X` / `KEEP-sesión-activa` / `SKIP-prunable` / `SKIP-registro-muerto`.
+- Sección "Contenedores y dirs vacíos detectados" (informativa, nunca accionable).
+- Sección "Pendientes que requieren decisión del usuario" (unpushed, dirty, sesiones vivas).
+- EXECUTE añade: Δ de espacio libre antes/después (`Get-Volume`) y lista real de borrados.
+- DRY-RUN añade estimación total reclaimable y explícitamente: "no se ha borrado nada".
 
 ## ORDER OF OPERATIONS para limpieza futura (solo con aprobación explícita por fase)
 
