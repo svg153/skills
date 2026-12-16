@@ -23,7 +23,7 @@ Usar cuando el usuario quiera flashear un LYWSD03MMC o clon ATC con firmware PVV
 - El flasheo OTA requiere scan BLE activo; el scan pasivo a menudo no ve el dispositivo. Tras el flash esperar ~25-30 s a que vuelva a anunciar.
 - Confirmar la revisión de hardware (B1.4, B2, etc.) antes de elegir binario; los pasos de activación Mi+OTA difieren por revisión.
 - Verificar el orden de los campos numéricos de configuración antes de escribir offsets; un error de índice corrompe la configuración (p.ej. escribir en tempOffset creyendo que es logEvery).
-- Al publicar cualquier escrito o issue sobre el caso: anonimizar MAC del sensor (A4:C1:38:XX:XX:XX), no incluir nº de serie, modelo exacto del adaptador BT ni datos de la vivienda.
+- Al publicar cualquier escrito o issue sobre el caso: no publicar la MAC del sensor ni su nombre derivado (ATC_xxxxxx), ni nº de serie, ni modelo exacto del adaptador BT, ni modelo del móvil usado como puente, ni tokens de nube Xiaomi, ni datos de la vivienda. Temperaturas solo como ejemplo ilustrativo.
 - Preferir reutilizar implementaciones existentes (TelinkMiFlasher, atc-toolkit, atc-mi-interface, bleak) antes que escribir herramientas propias.
 
 ## Requisitos
