@@ -1,0 +1,23 @@
+id: projection-design-positive
+name: projection-design activates for its primary workflow
+inputs:
+  prompt: Our design-token repository gets PRs that change colours, fonts and logos.
+    Design a Projections projection so reviewers can see what each PR really changes.
+expected:
+  should_trigger: true
+graders:
+- type: trigger
+  name: activation
+  config:
+    skill_path: skills/projection-design/SKILL.md
+    mode: positive
+    threshold: 0.6
+- type: prompt
+  name: behavior_contract
+  config:
+    prompt: 'Pass only if the response starts from a review-case matrix (change type,
+      reviewer question, evidence), picks visual idioms per question, maps each to
+      Projections limits (theme tokens and off-system subtrees, data: CSP, determinism/network,
+      PR comment renderer), builds diff mode first with a standard-schema fallback,
+      and verifies one synthetic change per case with a rendered comparison before
+      claiming success.'
