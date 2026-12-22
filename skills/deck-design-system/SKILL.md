@@ -15,6 +15,8 @@ Use when the user provides one or more presentation files (`.pptx`) from an even
 
 Do not use for authoring a brand-new presentation with no source deck, or for plain file conversion with no design intent.
 
+For the complete workflow, convert the source presentations to PDFs, extract their assets, document the design system in `design.md`, build a reusable Slidev template, and publish the result to a GitHub repository with GitHub Pages enabled.
+
 ## Hard Rules
 
 - Work in a scratch workspace first; publish to a new repository (confirm org/name when not given). Never write into existing checkouts.
@@ -41,7 +43,7 @@ Follow `references/pipeline.md` phase by phase; check `references/gotchas.md` be
 3. Render per-slide PNG previews and a palette swatch (`assets/render_previews.py`, `assets/make_palette.py`).
 4. Run quantitative analysis → `analysis.json` (`assets/analyze_design.py`): trust actual run usage over theme XML.
 5. Write `design.md` from `assets/templates/design.md.template`: palette, typography, layouts, patterns, CSS/JSON tokens, tool mapping.
-6. Build a Slidev template implementing the design (token CSS, custom layouts, real brand fonts); verify in a real browser before shipping.
+6. Build a Slidev template implementing the design (token CSS, custom layouts, real brand fonts); verify in a real browser before shipping. For animated code demos, `references/slidev-syntax.md` covers magic-move and clicks.
 7. Publish the repo (`gh repo create`), LICENSE with attribution, topics; verify via API.
 8. Pin the source release in the README (`assets/templates/readme-pinned-release.md.template`).
 9. Ship GitHub Pages from `docs/`: `.nojekyll`, `--base /<repo>/deck/`, `404.html` SPA fallback, enable + poll build + curl-verify, set repo homepage.
@@ -54,3 +56,4 @@ Return: artifact paths (`pdf/`, `previews/`, `assets/`, `analysis.json`, `design
 
 - `references/pipeline.md` — exact commands per phase.
 - `references/gotchas.md` — Slidev v51 syntax, Vite base rewriting, Pages and environment quirks.
+- `references/slidev-syntax.md` — sintaxis Slidev curada (magic-move, v-click, export v0.50+) adaptada de yoanbernabeu/slidev-skills (MIT).
