@@ -15,6 +15,8 @@ Use when the user provides one or more presentation files (`.pptx`) from an even
 
 Do not use for authoring a brand-new presentation with no source deck, or for plain file conversion with no design intent.
 
+For the complete workflow, convert the source presentations to PDFs, extract their assets, document the design system in `design.md`, build a reusable Slidev template, and publish the result to a GitHub repository with GitHub Pages enabled.
+
 ## Hard Rules
 
 - Work in a scratch workspace first; publish to a new repository (confirm org/name when not given). Never write into existing checkouts.
