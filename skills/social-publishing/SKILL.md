@@ -4,7 +4,7 @@ description: "Plan, fact-check, draft, adapt, and maintain credible social posts
 license: MIT
 metadata:
   author: svg153
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Social Publishing
@@ -162,6 +162,17 @@ When drafts live in a Git repository:
 Suggested statuses:
 
 `idea -> research -> draft -> draft-ready -> scheduled -> published -> repurpose`
+
+### 7. Reconcile recurring editorial work and review feedback
+
+For a recurring research or editorial pass, work from a durable backlog rather than treating each report as a fresh content request.
+
+- Inspect the active content package, existing drafts, published provenance and prior unresolved handoffs. Read changed pull request conversations, review submissions, inline threads and the current content revision when available; distinguish resolved, superseded and actionable feedback.
+- Reconcile old pending items before opening new work. Deduplicate by canonical topic/package, source, requested change and current revision. Prefer updating the existing draft or evidence record instead of creating parallel articles or posts.
+- Treat review suggestions as input, not authorization to publish or merge. Verify claims and feedback provenance; never expose private comments or source notes in public copy. If access or evidence is missing, record the gap and a specific next action rather than asserting the task is done.
+- When authorized to make repository changes, read the current target before writing and verify the resulting revision, comment or issue independently. A generated draft in chat is not a persisted draft, and a successful scheduler completion is not proof of an editorial effect. Reconcile uncertain writes before repeating them.
+- Use explicit outcomes such as materialized, already covered, waiting for evidence, incomplete. A no-op is valid only after the relevant bounded checks actually ran; report partial coverage. A repeated mistake may warrant a reviewable skill/checklist change, but a single style preference belongs in the private feedback ledger rather than generic instructions.
+- Keep provider-specific schedules, repository identifiers, checkpoints, review budgets and permissions in the consuming workflow, not this portable skill. Never mutate the canonical skill as a side effect of editorial execution.
 
 ## Final quality gate
 
