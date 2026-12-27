@@ -1,0 +1,10 @@
+# Orca workspace configuration for svg153/skills.
+# Tooling Python (validadores/generadores/tests); requirements-dev.txt.
+scripts:
+  setup: 'python -m venv .venv && .venv\Scripts\python -m pip install -r requirements-dev.txt'
+  archive: 'echo Workspace archived'
+setupAgentStartupPolicy: wait-for-setup
+defaultTabs:
+  - title: Agent
+  - title: Git status
+    command: git status --short
