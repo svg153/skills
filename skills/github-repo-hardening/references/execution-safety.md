@@ -28,6 +28,12 @@ Mandatory boundaries for `scripts/harden.mjs` and any agent driving it.
   stop the apply phase before any mutation.
 - Reads use `gh api` GET / local `fs`. No write happens during discovery or plan.
 
+## Commit and PR hygiene
+
+Commit and PR headers must satisfy the target repo's own rules (e.g. commitlint
+`header-max-length`, conventional-commit types). Keep headers short and check the repo's
+hook config before pushing; a red `commits` job blocks merge gates elsewhere.
+
 ## Secrets
 
 - Config files and plans never contain tokens or API keys. Repositories whose checks need

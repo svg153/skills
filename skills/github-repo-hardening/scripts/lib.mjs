@@ -44,6 +44,7 @@ export function buildPlan(config, discovery) {
       path: d.path,
       classification,
       operation: planOperation(classification, d.managed),
+      api: Boolean(d.api),
     }
   })
   const normalized = JSON.stringify({ repo: config.repo, owner: config.owner, entries })
