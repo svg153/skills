@@ -49,6 +49,7 @@
     "github-build-or-reuse",
     "github-copilot",
     "github-repo-autopilot",
+    "github-repo-hardening",
     "go-testing",
     "goal",
     "google-workspace-quality",

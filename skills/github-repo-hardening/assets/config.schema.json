@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "github-repo-hardening configuration",
+  "type": "object",
+  "required": ["repo", "owner"],
+  "properties": {
+    "repo": { "type": "string", "description": "target repository name" },
+    "owner": { "type": "string", "description": "GitHub owner/login" },
+    "targetDir": { "type": "string", "description": "local clone path to mutate during apply" },
+    "nodeVersion": { "type": "string", "default": "22" },
+    "ciCheckName": { "type": "string", "description": "exact CI job name used for branch protection" },
+    "modules": {
+      "type": "object",
+      "properties": {
+        "ci": { "$ref": "#/definitions/module" },
+        "release": { "$ref": "#/definitions/module" },
+        "dependabot": { "$ref": "#/definitions/module" },
+        "codeql": { "$ref": "#/definitions/module" },
+        "templates": { "$ref": "#/definitions/module" },
+        "meta": { "$ref": "#/definitions/module" },
+        "changelog": { "$ref": "#/definitions/module" },
+        "badges": { "$ref": "#/definitions/module" },
+        "protection": {
+          "allOf": [{ "$ref": "#/definitions/module" }],
+          "properties": { "branch": { "type": "string", "default": "main" } }
+        },
+        "media": { "$ref": "#/definitions/module" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "definitions": {
+    "module": {
+      "type": "object",
+      "properties": { "managed": { "type": "boolean", "default": false } },
+      "additionalProperties": true
+    }
+  }
+}
