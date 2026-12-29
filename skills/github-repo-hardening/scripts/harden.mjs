@@ -56,7 +56,7 @@ const TEMPLATE_FOR = {
   CODEOWNERS: 'CODEOWNERS',
   '.editorconfig': 'editorconfig',
   '.gitattributes': 'gitattributes',
-  CHANGELOG.md: 'CHANGELOG.md',
+  'CHANGELOG.md': 'CHANGELOG.md',
 }
 
 function managedContent(path) {
