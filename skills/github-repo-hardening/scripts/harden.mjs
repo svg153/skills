@@ -24,7 +24,7 @@ function gh(args) {
 
 function ghJson(args) {
   try {
-    return { ok: true, value: JSON.parse(gh([...args, '--json', ''])) }
+    return { ok: true, value: JSON.parse(gh(args)) }
   } catch (e) {
     return { ok: false, error: String(e.message || e).slice(0, 200) }
   }
@@ -120,7 +120,8 @@ for (const mod of MODULES) {
     const full = join(target, path)
     const exists = existsSync(full)
     const expected = managedContent(path)
-    const matches = exists && expected !== null ? readFileSync(full, 'utf8').trim() === expected.trim() : exists
+    const nl = (t) => t.replace(/\r\n/g, '\n')
+    const matches = exists && expected !== null ? nl(readFileSync(full, 'utf8')).trim() === nl(expected).trim() : exists
     discovery.push({ module: mod.id, path, managed, exists, contentMatchesManaged: matches || leave.includes(path), decision: leave.includes(path) ? 'leave' : undefined })
   }
 }
