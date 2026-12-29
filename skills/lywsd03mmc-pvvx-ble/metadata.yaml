@@ -1,0 +1,19 @@
+name: lywsd03mmc-pvvx-ble
+origin: https://github.com/svg153/skills
+origin_path: skills/lywsd03mmc-pvvx-ble
+category: devops
+status: active
+sync:
+  enabled: false
+  interval: manual
+  strategy: local
+  authoritative: local
+tags:
+- xiaomi
+- lywsd03mmc
+- ble
+- bluetooth
+- pvvx
+- firmware
+- bthome
+- home-assistant

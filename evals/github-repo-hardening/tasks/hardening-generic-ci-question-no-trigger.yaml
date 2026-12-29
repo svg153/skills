@@ -1,0 +1,15 @@
+id: hardening-generic-ci-question-no-trigger
+name: Generic CI explanation does not activate the skill
+inputs:
+  prompt: >-
+    Can you explain what a GitHub Actions workflow file is and how the on: push
+    trigger works?
+expected:
+  should_trigger: false
+graders:
+  - type: trigger
+    name: activation
+    config:
+      skill_path: skills/github-repo-hardening/SKILL.md
+      mode: negative
+      threshold: 0.6

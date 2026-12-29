@@ -1,0 +1,19 @@
+{
+  "repo": "example-repo",
+  "owner": "example",
+  "targetDir": ".",
+  "nodeVersion": "22",
+  "ciCheckName": "verify",
+  "modules": {
+    "ci": { "managed": true },
+    "release": { "managed": true },
+    "dependabot": { "managed": true },
+    "codeql": { "managed": true },
+    "templates": { "managed": true },
+    "meta": { "managed": true },
+    "changelog": { "managed": true },
+    "badges": { "managed": true },
+    "protection": { "managed": true, "branch": "main" },
+    "media": { "managed": false }
+  }
+}
