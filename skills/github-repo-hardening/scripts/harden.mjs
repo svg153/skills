@@ -4,7 +4,7 @@
 //   node scripts/harden.mjs --config hardening.json --mode plan
 //   node scripts/harden.mjs --config hardening.json --mode apply --authorize <sha256>
 // See references/execution-safety.md. Never deletes resources.
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
@@ -66,9 +66,21 @@ function managedContent(path) {
 }
 
 // Read-only discovery.
+const workflowsDir = join(target, '.github', 'workflows')
+const workflowsHaveCodeql =
+  existsSync(workflowsDir) &&
+  readdirSync(workflowsDir)
+    .filter((f) => f.endsWith('.yml') || f.endsWith('.yaml'))
+    .some((f) => readFileSync(join(workflowsDir, f), 'utf8').includes('codeql-action/analyze'))
+
+function leavePaths(modId) {
+  return config.modules?.[modId]?.leave ?? []
+}
+
 const discovery = []
 for (const mod of MODULES) {
   const managed = config.modules?.[mod.id]?.managed === true
+  const leave = leavePaths(mod.id)
   for (const path of mod.paths) {
     if (mod.api) {
       // Branch protection state via GET (read-only).
@@ -78,7 +90,23 @@ for (const mod of MODULES) {
       const contexts = res.ok ? res.value?.required_status_checks?.contexts ?? [] : []
       const expected = [config.ciCheckName ?? 'verify']
       const matches = exists && expected.every((c) => contexts.includes(c))
-      discovery.push({ module: mod.id, path, managed, exists, contentMatchesManaged: matches, api: true })
+      discovery.push({ module: mod.id, path, managed, exists, contentMatchesManaged: matches || leave.includes(path), api: true, decision: leave.includes(path) ? 'leave' : undefined })
+      continue
+    }
+    if (mod.id === 'codeql' && workflowsHaveCodeql) {
+      discovery.push({ module: mod.id, path, managed, exists: true, contentMatchesManaged: true })
+      continue
+    }
+    if (mod.id === 'templates' && path.includes('ISSUE_TEMPLATE')) {
+      const dir = join(target, '.github', 'ISSUE_TEMPLATE')
+      const hasForms = existsSync(dir) && readdirSync(dir).some((f) => f.endsWith('.yml'))
+      discovery.push({ module: mod.id, path, managed, exists: hasForms, contentMatchesManaged: hasForms || leave.includes(path) })
+      continue
+    }
+    if (mod.id === 'meta' && path === 'CODEOWNERS') {
+      const spots = ['CODEOWNERS', '.github/CODEOWNERS', 'docs/CODEOWNERS']
+      const found = spots.some((s) => existsSync(join(target, s)))
+      discovery.push({ module: mod.id, path, managed, exists: found, contentMatchesManaged: found || leave.includes(path) })
       continue
     }
     if (mod.detect === 'badge') {
@@ -86,14 +114,14 @@ for (const mod of MODULES) {
       const exists = existsSync(readmePath)
       const text = exists ? readFileSync(readmePath, 'utf8') : ''
       const hasBadge = exists && /actions\/workflows\/ci\.yml\/badge\.svg/.test(text)
-      discovery.push({ module: mod.id, path, managed, exists, contentMatchesManaged: hasBadge, detect: 'badge' })
+      discovery.push({ module: mod.id, path, managed, exists, contentMatchesManaged: hasBadge || leave.includes(path), detect: 'badge' })
       continue
     }
     const full = join(target, path)
     const exists = existsSync(full)
     const expected = managedContent(path)
     const matches = exists && expected !== null ? readFileSync(full, 'utf8').trim() === expected.trim() : exists
-    discovery.push({ module: mod.id, path, managed, exists, contentMatchesManaged: matches })
+    discovery.push({ module: mod.id, path, managed, exists, contentMatchesManaged: matches || leave.includes(path), decision: leave.includes(path) ? 'leave' : undefined })
   }
 }
 

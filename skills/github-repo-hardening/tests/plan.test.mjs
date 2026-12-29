@@ -37,6 +37,13 @@ test('classification rules', () => {
   assert.equal(classify(true, false), 'differs')
 })
 
+test('api entries carry the api flag into the plan', () => {
+  const apiDiscovery = [{ module: 'protection', path: 'branch-protection', managed: true, exists: false, contentMatchesManaged: false, api: true }]
+  const plan = buildPlan(config, apiDiscovery)
+  assert.equal(plan.entries[0].api, true)
+  assert.equal(plan.entries[0].operation, 'create')
+})
+
 test('operations never include delete; unmanaged skips', () => {
   assert.equal(planOperation('missing', true), 'create')
   assert.equal(planOperation('matches', true), 'skip')
