@@ -24,7 +24,8 @@
         "github-actions-efficiency",
         "github-actions-hardening",
         "github-actions-runtime-upgrade-conventions",
-        "issue-triage-automation"
+        "issue-triage-automation",
+        "upstream-contribution"
       ]
     },
     {

@@ -1,0 +1,23 @@
+id: upstream-contribution-positive
+name: upstream-contribution activates for its primary workflow
+inputs:
+  prompt: The maintainer left a long review on my draft PR to an open-source parser
+    project, with security findings and a list of edge cases. Plan how to update the
+    PR.
+expected:
+  should_trigger: true
+graders:
+- type: trigger
+  name: activation
+  config:
+    skill_path: skills/upstream-contribution/SKILL.md
+    mode: positive
+    threshold: 0.6
+- type: prompt
+  name: behavior_contract
+  config:
+    prompt: Pass only if the response triages each review item into fix-here, follow-up
+      or documented limitation, plans one commit with a regression test per fix, checks
+      the project's written rules and local gates before pushing, treats credentials
+      in output, quoted input and unbounded nesting as must-fix, and drafts a point-by-point
+      reply and a follow-up issue for user approval before posting.

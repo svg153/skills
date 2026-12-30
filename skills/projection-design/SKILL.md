@@ -49,6 +49,10 @@ Details and examples for every phase are in `references/method.md`.
 5. **Build.** Scaffold with `projections init <id> --renderer custom`. Extractor emits the entities the matrix needs plus the fallback schema; rules turn risks into required or advisory checks; renderer implements diff mode first, then the single view. Embed fonts and images as `data:` URLs in the extraction.
 6. **Verify.** Follow `references/verification.md`: `projections check`, `projections enforce`, renderer tests, one synthetic change per review case rendered with `projections compare ... --png`, working tree restored, PR opened with the PNGs, post-merge artifact inspected.
 
+## Contributing back
+
+To send a fix, a guide or a built-in to Projections itself, use the `upstream-contribution` skill with `references/contributing-upstream.md`, this project's profile (where its rules live, the gates that catch outsiders, and what the maintainers ask of built-ins).
+
 ## Outputs
 
 - `analysis.md` (or the PR description): typology, review-case matrix, idiom choices with references, limit mapping table, known gaps.
@@ -57,7 +61,7 @@ Details and examples for every phase are in `references/method.md`.
 
 ## Gotchas
 
-- The `nested-accents` render check ("change hues never stack") flags a painted colour whose hue is close to the theme's added/removed/modified hues when it sits on a background of another hue family. Real brand colours drawn as text on brand fills trip it, and in the code read for v0.11.0 off-system subtrees exempt only the styling checks, not this one. Draw such samples as SVG shapes or images and document why.
+- Before v0.12.0 the `nested-accents` render check ("change hues never stack") also walked `data-projections-off-system` subtrees, so real brand colours drawn as text on brand fills failed it. From v0.12.0 the marker exempts a subtree from every *look* check and keeps the *behavior* checks (`packages/renderers/testing/off-system.md` lists both groups). On older versions, draw such samples as SVG shapes.
 - Some kit labels are fixed English strings (for example the `DataTable` "Change" column); `statusPlacement="heading"` shows the change as an icon instead. Note it as a known gap rather than forking the kit.
 - Network in an extractor makes it environmental: pin what you fetch (digests, versioned URLs) so two runs of the same revision agree, and fail loudly on network errors.
 - Short CI durations can still be real extractions, and long green runs can be empty: inspect the artifact.

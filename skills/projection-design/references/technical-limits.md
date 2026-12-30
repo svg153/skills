@@ -1,6 +1,6 @@
 # Technical limits checklist
 
-Verified against Projections **v0.8.0**, with code read at **v0.11.0** where noted. Limits move between releases: confirm each one you depend on with `projections help authoring` for the installed version and the release notes.
+Verified against Projections **v0.8.0**, and re-checked on **v0.12.0** where noted. Limits move between releases: confirm each one you depend on with `projections help authoring` for the installed version and the release notes.
 
 ## Renderer
 
@@ -11,7 +11,7 @@ Verified against Projections **v0.8.0**, with code read at **v0.11.0** where not
 | Sandbox CSP | `default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; worker-src blob:; connect-src 'none'` | No network and no files from the renderer: images and fonts travel in the extraction as `data:` URLs; `new FontFace(name, 'url(data:font/woff2;base64,...)')` works; inline `<style>` and Shadow DOM work |
 | Bundle | Self-contained `dist/index.html`, committed; CI serves it and does not build it | Keep it small (PR artifact pages cap around 4 MiB); rebuild and compare before committing |
 | Dependencies | Anything the bundler packs (for example `d3-hierarchy` for circle packing) | Prefer small, tree-shakable libraries |
-| Render checks | Styling checks (`palette`, `type-scale`, `spacing`) skip off-system subtrees; `nested-accents` ("change hues never stack") does not (v0.11.0 code) | Draw data-driven colour samples as SVG shapes or images, not as coloured text on coloured fills |
+| Render checks | From v0.12.0 an off-system subtree skips every *look* check (palette, type scale, spacing, change hues, label centring, drawn surfaces) and keeps the *behavior* checks (selection, hover, accessibility, layout stability); before v0.12.0 only `palette`, `type-scale` and `spacing` skipped it. v0.12.0 also adds `status-glyphs` and a stricter `still-controls` | On older versions draw data-driven colour samples as SVG shapes; on any version give off-system images alt text and a stable size |
 | Kit text | Some kit labels are fixed English strings; `DataTable`'s `locale` only affects number formatting and sorting | Use `statusPlacement="heading"` or accept the gap |
 | Built-in renderers | `file-packing` (alias `treemap`) is a circle pack; `architecture/v0`, `graph/v0` and others exist | Reuse one before writing a custom renderer when it answers the question |
 
