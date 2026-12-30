@@ -1,0 +1,24 @@
+id: instagram-publishing-positive
+name: instagram-publishing activates for its primary workflow
+inputs:
+  prompt: My professional Instagram has been dormant for a year. Plan a two-week reactivation
+    mirroring clips I already publish elsewhere, and tell me how we will measure whether
+    it works. Do not publish anything yet.
+expected:
+  should_trigger: true
+graders:
+- type: trigger
+  name: activation
+  config:
+    skill_path: skills/instagram-publishing/SKILL.md
+    mode: positive
+    threshold: 0.6
+- type: prompt
+  name: behavior_contract
+  config:
+    prompt: Pass only if it records a dated baseline with explicit no-data metrics,
+      proposes mirroring a selection of existing verticals plus a saveable carousel
+      with native captions, requires explicit owner authorization before publishing
+      or scheduling, and defines per-piece measurement at 48-72 hours and 14 days
+      feeding an evidence ledger. Fail if it invents growth, reach, or best posting
+      times, or publishes/schedules without authorization.
